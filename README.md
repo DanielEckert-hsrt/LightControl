@@ -1,0 +1,111 @@
+# LightControl
+
+Eine schlanke, komplett lokale Windows-Desktop-App zur direkten Steuerung von **Robobloq / QuikLight / DX Light USB-HID RGB-LED-Streifen (`VID 1A86 : PID FE07`)** – ganz ohne Hersteller-Software, ohne Cloud, ohne Telemetrie und ohne externe USB-Treiber.
+
+## Warum LightControl?
+
+Viele günstige Monitor-Ambilight-Streifen (z. B. Robobloq / SyncLight / QuikLight) verlangen eine undurchsichtige Hersteller-Software und melden sich zusätzlich zur LED-Schnittstelle als **USB-Tastatur (`MI_01`)** an, über die automatisch eine Download-URL eingetippt werden kann.
+
+**LightControl** steuert den Controller stattdessen direkt über die native Windows-HID-API (`hid.dll` / `setupapi.dll`) an – 100 % lokal, transparent und quelloffen – und bietet einen 1-Klick-Schalter, um das eingebaute Auto-URL-Tastatur-Feature (`0x93 0x00`) dauerhaft im Controller zu deaktivieren.
+
+---
+
+## Features
+
+- **Warmweiß (wenig Blaulicht) & Statische Farben**
+  - Auf echte RGB-LED-Streifen kalibrierte Presets: *Kerzenlicht (1850 K)*, *Abendlicht (2200 K)*, *Warmweiß (2700 K)*, *Neutralweiß (4000 K)*
+  - Stufenloser Kelvin-Regler (`1600 K – 6500 K`), RGB-Feinregler und Farbwähler
+- **Regenbogen im Kreis**
+  - Fließender Farbverlauf rund um alle drei Monitorseiten (links, oben, rechts)
+  - Einstellbare Geschwindigkeit (`0.02 – 2.00 Umläufe/s`), Richtung (`↻` / `↺`), Wellenlänge und Sättigung
+- **Ambilight (3-seitiges Screen-Sync)**
+  - Reine Win32-GDI-`HALFTONE`-Flächenerfassung mit Multi-Monitor-Auswahl
+  - Breite, überlappende Randbereiche + räumliche Weichzeichnung (*Bereichs-Größe*) statt punktueller Einzelpixel
+  - Soft-Knee-Schwarzwert-Filter + RGB-LED-Weißabgleich (Schwarz bleibt schwarz, Weiß bleibt neutral)
+  - Live-Monitor-Vorschau direkt in der App
+- **Musik-Sync (PC-Audio über Windows WASAPI Loopback)**
+  - Reagiert direkt auf dein Windows-Audio (Headset oder Lautsprecher) – **kein Mikrofon nötig**
+  - 4 Modi (*Spektrum-Welle*, *Regenbogen-Beat*, *Symmetrisches VU-Meter*, *Warm-Beat*) inkl. Live-Equalizer
+- **Profile & automatisches Speichern**
+  - Beliebig viele benannte Profile anlegen, umbenennen, aktualisieren, löschen und per 1 Klick (oder Tray-Rechtsklick) wechseln
+  - Jede Änderung wird automatisch lokal in `settings.json` gespeichert
+- **Native Windows-Integration**
+  - Eigenständiges Windows-App-Fenster (`pywebview` / WebView2, kein Browserfenster) mit dunkler Titelleiste und eigenem Icon
+  - Windows-Infobereich (System Tray) mit Profil-Schnellauswahl
+  - Automatisches Ausschalten beim Sperren des PCs (`Win+L`) und beim Beenden
+  - 1-Klick-Erstellung für Desktop-Verknüpfung & Windows-Autostart
+  - **Sicherheit:** 1-Klick-Deaktivierung der Auto-URL-Tastatur (`RB 0x93 [0x00]`) direkt im Controller
+
+---
+
+## Unterstützte Hardware
+
+| Eigenschaft | Wert |
+|---|---|
+| USB VID : PID | `1A86 : FE07` (QinHeng / WCH) |
+| Hersteller-String | `ROBOBLOQ` (`USBHID`) |
+| HID-Schnittstelle | Vendor Usage Page `0xFF00`, Usage `0x0001` (`MI_00`), 64-Byte Reports |
+| Getestete Firmware | `1.9.4` (66 LEDs, 27") |
+| Protokoll | `RB`-Kommandos & `SC`-Per-LED-Streaming mit optimaler Segment-Kompression (`≤ 32` Segmente) |
+
+---
+
+## Installation & Start (Windows 10 / 11)
+
+### Voraussetzungen
+- **Windows 10 oder 11** (mit vorinstallierter Microsoft WebView2 Runtime)
+- **Python 3.10+**
+
+### Einrichtung
+```powershell
+git clone https://github.com/DanielEckert-hsrt/LightControl.git
+cd LightControl
+pip install -r requirements.txt
+```
+
+### Starten
+- Per Doppelklick auf **`Start_LightControl.vbs`** (startet ohne Konsolenfenster) oder:
+  ```powershell
+  pythonw.exe main.py
+  ```
+- Optional direkt im Tab **Setup & Sicherheit**:
+  1. **Kalibrier-Test starten** (Links = Rot, Oben = Grün, Rechts = Blau, LED #1 = blinkend Weiß) und ggf. USB-Startecke (`Unten Links` / `Unten Rechts`) sowie LED-Aufteilung (Links / Oben / Rechts) anpassen.
+  2. **Auto-URL-Tastatur im Controller deaktivieren** anklicken.
+  3. **Desktop-Symbol erstellen** und bei Bedarf **Autostart** aktivieren.
+
+---
+
+## Architektur & Projektstruktur
+
+Alle Hardware-, Grafik-, Audio- und Windows-Integrationen nutzen ausschließlich die Python-Standardbibliothek und native Windows-DLLs über `ctypes`. Einzige externe Abhängigkeit ist `pywebview` für das eigenständige App-Fenster.
+
+```text
+LightControl/
+├── main.py             # Lokaler Loopback-Server (127.0.0.1:47821), pywebview-Fenster, Single-Instance & Shortcuts
+├── hid_controller.py   # Nativer Win32-HID-Treiber (1A86:FE07), RB/SC-Frames & optimale <=32-Segment-Kompression
+├── effects_engine.py   # 30-FPS-Engine (Warmweiß/Kelvin, Kreis-Regenbogen, Ambilight, Musik-Sync, Kalibrierung)
+├── screen_capture.py   # Win32-GDI-HALFTONE-Screen-Capture mit Flächen-Sampling, Blur & LED-Weißabgleich
+├── audio_capture.py    # Win32-WASAPI-Loopback-Audio-Analyzer (Bass, Mitten, Höhen, Beat)
+├── tray_icon.py        # Win32-System-Tray-Icon, dynamisches Profil-Menü & Win+L-Sperrerkennung
+├── config.py           # Persistente JSON-Einstellungen & Profil-Verwaltung
+├── icon_gen.py         # Multi-DPI-.ico- und PNG-Generator (ohne Pillow)
+├── ui/
+│   ├── index.html      # Moderne dunkle Oberfläche mit Live-3-Seiten-Monitorvorschau
+│   └── icon.png        # App-Icon
+├── lightcontrol.ico    # Multi-Resolution-Windows-Icon (16..256 px)
+├── Start_LightControl.vbs
+├── Start_LightControl.bat
+├── requirements.txt
+└── LICENSE
+```
+
+### Hinweis zum Protokoll (`1A86:FE07`)
+Der Robobloq-HID-Controller verwendet 64-Byte-Output-Reports (`Report ID 0x00`), wobei längere `SC`-Frames ohne zusätzlichen Header auf aufeinanderfolgende Reports aufgeteilt werden. Da der Mikrocontroller eine interne Segmentgrenze (~34 Farbsegmente pro `SC`-Frame) besitzt, fasst `hid_controller.py` bei Bedarf benachbarte LEDs mit dem geringsten quadratischen Farbfehler zusammen (`MAX_SC_RANGES = 32`), sodass alle 66+ LEDs flüssig und ohne verworfene Frames angesteuert werden.
+
+Protokoll-Referenzen: [OpenDX](https://github.com/ayhamo/OpenDX) & [HyperHDR (`DriverHidSyncLight`)](https://github.com/awawa-dev/HyperHDR).
+
+---
+
+## Lizenz
+
+Veröffentlicht unter der [MIT-Lizenz](LICENSE).

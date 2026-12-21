@@ -1,0 +1,18 @@
+# Local runtime state & caches
+settings.json
+settings.tmp
+.webview_cache/
+.edge_app_profile/
+
+# Python bytecode & virtualenvs
+__pycache__/
+*.py[cod]
+*$py.class
+.venv/
+venv/
+
+# Windows shortcuts & logs
+*.lnk
+*.log
+Thumbs.db
+Desktop.ini

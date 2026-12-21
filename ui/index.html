@@ -1,0 +1,1250 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>LightControl – Monitor LED</title>
+<link rel="icon" type="image/png" href="/icon.png" />
+<style>
+  :root {
+    --bg: #0b0e14;
+    --bg-grad: radial-gradient(circle at 18% 0%, #162135 0%, #0b0e14 55%);
+    --panel: rgba(22, 27, 38, 0.82);
+    --panel-solid: #161b26;
+    --card: rgba(30, 37, 52, 0.72);
+    --card-hover: rgba(42, 52, 73, 0.85);
+    --border: rgba(255, 255, 255, 0.08);
+    --border-hi: rgba(110, 175, 255, 0.45);
+    --text: #eef3fb;
+    --muted: #8c9ab2;
+    --accent: #5aa3ff;
+    --accent-2: #8b6dff;
+    --green: #38d388;
+    --amber: #f7b23b;
+    --red: #f25f66;
+    --radius: 16px;
+    --radius-sm: 11px;
+  }
+
+  * { box-sizing: border-box; user-select: none; }
+  html, body {
+    margin: 0; padding: 0; height: 100%;
+    background: var(--bg);
+    background-image: var(--bg-grad);
+    color: var(--text);
+    font-family: "Segoe UI Variable", "Segoe UI", system-ui, -apple-system, sans-serif;
+    overflow: hidden;
+  }
+
+  .app {
+    display: grid;
+    grid-template-columns: 224px 1fr;
+    grid-template-rows: 64px 1fr;
+    height: 100vh;
+  }
+
+  /* TOP BAR */
+  .topbar {
+    grid-column: 1 / -1;
+    display: flex; align-items: center; gap: 16px;
+    padding: 0 20px;
+    background: rgba(14, 18, 26, 0.88);
+    border-bottom: 1px solid var(--border);
+    backdrop-filter: blur(18px);
+  }
+  .brand {
+    display: flex; align-items: center; gap: 11px; min-width: 196px;
+  }
+  .brand img { width: 32px; height: 32px; border-radius: 9px; }
+  .brand-title { font-weight: 700; font-size: 16px; letter-spacing: -0.2px; }
+  .brand-sub { font-size: 11px; color: var(--muted); display: flex; align-items: center; gap: 6px; }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--amber); display: inline-block; }
+  .dot.ok { background: var(--green); box-shadow: 0 0 8px var(--green); }
+  .dot.err { background: var(--red); }
+
+  .global-bright {
+    display: flex; align-items: center; gap: 10px;
+    flex: 1; max-width: 310px;
+    background: var(--card); border: 1px solid var(--border);
+    padding: 7px 14px; border-radius: 999px;
+  }
+  .global-bright span { font-size: 12px; color: var(--muted); white-space: nowrap; }
+  .global-bright .val { color: var(--text); font-weight: 600; min-width: 34px; text-align: right; }
+
+  .topbar-right { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+
+  .power-btn {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 8px 18px; border-radius: 999px; border: none; cursor: pointer;
+    font-weight: 700; font-size: 13px; letter-spacing: 0.2px;
+    transition: transform .12s ease, box-shadow .2s ease, background .2s ease;
+  }
+  .power-btn:active { transform: scale(0.96); }
+  .power-btn.on {
+    background: linear-gradient(135deg, #38d388, #1fb982);
+    color: #061b12;
+    box-shadow: 0 0 18px rgba(56, 211, 136, 0.35);
+  }
+  .power-btn.off {
+    background: rgba(242, 95, 102, 0.18);
+    color: #ff8e93;
+    border: 1px solid rgba(242, 95, 102, 0.35);
+  }
+
+  /* SIDEBAR */
+  .sidebar {
+    background: rgba(15, 19, 28, 0.72);
+    border-right: 1px solid var(--border);
+    padding: 16px 12px;
+    display: flex; flex-direction: column; gap: 6px;
+    overflow-y: auto;
+  }
+  .nav-section {
+    font-size: 10px; text-transform: uppercase; letter-spacing: 1px;
+    color: var(--muted); padding: 10px 12px 4px; font-weight: 700;
+  }
+  .nav-btn {
+    display: flex; align-items: center; gap: 11px;
+    padding: 11px 13px; border-radius: 12px; border: 1px solid transparent;
+    background: transparent; color: var(--muted);
+    font-size: 13.5px; font-weight: 600; cursor: pointer; text-align: left;
+    transition: all .15s ease;
+  }
+  .nav-btn svg { width: 18px; height: 18px; flex-shrink: 0; opacity: 0.85; }
+  .nav-btn:hover { background: var(--card); color: var(--text); }
+  .nav-btn.active {
+    background: linear-gradient(135deg, rgba(90,163,255,0.22), rgba(139,109,255,0.16));
+    color: #ffffff;
+    border-color: var(--border-hi);
+    box-shadow: 0 4px 16px rgba(90, 163, 255, 0.14);
+  }
+  .sidebar-footer {
+    margin-top: auto; padding-top: 12px; border-top: 1px solid var(--border);
+    display: flex; flex-direction: column; gap: 6px;
+  }
+  .quit-btn {
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+    padding: 9px 12px; border-radius: 10px;
+    background: rgba(242, 95, 102, 0.10); color: #ff8e93;
+    border: 1px solid rgba(242, 95, 102, 0.22);
+    font-size: 12px; font-weight: 600; cursor: pointer;
+    transition: background .15s;
+  }
+  .quit-btn:hover { background: rgba(242, 95, 102, 0.24); }
+
+  /* MAIN CONTENT */
+  .main {
+    padding: 18px 22px 24px;
+    overflow-y: auto;
+    display: flex; flex-direction: column; gap: 16px;
+  }
+
+  /* PROFILES BAR */
+  .profiles-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 12px 15px;
+    display: flex; flex-direction: column; gap: 10px;
+  }
+  .profiles-hdr {
+    display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  }
+  .profiles-title { font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.7px; }
+  .profile-actions { margin-left: auto; display: flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+  .profile-pills { display: flex; gap: 8px; flex-wrap: wrap; }
+  .pill {
+    display: inline-flex; align-items: center; gap: 7px;
+    padding: 7px 13px; border-radius: 999px;
+    background: var(--card); border: 1px solid var(--border);
+    color: var(--muted); font-size: 12.5px; font-weight: 600; cursor: pointer;
+    transition: all .15s ease;
+  }
+  .pill:hover { background: var(--card-hover); color: var(--text); }
+  .pill.active {
+    background: linear-gradient(135deg, rgba(90,163,255,0.28), rgba(139,109,255,0.24));
+    border-color: var(--border-hi); color: #fff;
+  }
+  .pill .mode-dot { width: 8px; height: 8px; border-radius: 50%; }
+
+  /* MONITOR LIVE PREVIEW HERO */
+  .hero-card {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 16px 20px;
+    display: flex; align-items: center; justify-content: space-between; gap: 20px;
+  }
+  .preview-wrap {
+    flex: 1; display: flex; justify-content: center; align-items: center;
+  }
+  #previewCanvas {
+    width: 390px; height: 158px; display: block;
+  }
+  .hero-meta {
+    width: 225px; display: flex; flex-direction: column; gap: 8px;
+  }
+  .hero-badge {
+    display: inline-flex; align-items: center; gap: 6px; align-self: flex-start;
+    padding: 4px 10px; border-radius: 999px;
+    background: rgba(90, 163, 255, 0.14); color: var(--accent);
+    font-size: 11px; font-weight: 700;
+  }
+  .hero-mode-name { font-size: 17px; font-weight: 700; }
+  .hero-desc { font-size: 12px; color: var(--muted); line-height: 1.45; }
+
+  /* SETTINGS PANELS */
+  .panel {
+    display: none;
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 18px 20px;
+    flex-direction: column; gap: 16px;
+  }
+  .panel.active { display: flex; }
+  .panel-title { font-size: 15px; font-weight: 700; display: flex; align-items: center; justify-content: space-between; }
+  .panel-sub { font-size: 12.5px; color: var(--muted); margin-top: -10px; }
+
+  /* CONTROLS */
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+
+  .preset-tile {
+    padding: 12px 10px; border-radius: var(--radius-sm);
+    border: 1px solid rgba(255,255,255,0.12);
+    cursor: pointer; text-align: left;
+    transition: transform .12s ease, box-shadow .18s ease;
+    display: flex; flex-direction: column; gap: 3px;
+  }
+  .preset-tile:hover { transform: translateY(-2px); box-shadow: 0 8px 20px rgba(0,0,0,0.35); }
+  .preset-tile .pt-name { font-weight: 700; font-size: 12.5px; }
+  .preset-tile .pt-sub { font-size: 11px; opacity: 0.78; }
+
+  .slider-group { display: flex; flex-direction: column; gap: 7px; }
+  .slider-hdr { display: flex; justify-content: space-between; align-items: center; font-size: 12.5px; }
+  .slider-hdr label { color: var(--text); font-weight: 500; }
+  .slider-hdr .sval { color: var(--accent); font-weight: 700; font-variant-numeric: tabular-nums; }
+
+  input[type="range"] {
+    -webkit-appearance: none; appearance: none;
+    width: 100%; height: 7px; border-radius: 999px;
+    background: rgba(255,255,255,0.11); outline: none; cursor: pointer;
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none; appearance: none;
+    width: 18px; height: 18px; border-radius: 50%;
+    background: #ffffff; border: 3px solid var(--accent);
+    box-shadow: 0 2px 8px rgba(0,0,0,0.45);
+    transition: transform .1s ease;
+  }
+  input[type="range"]::-webkit-slider-thumb:hover { transform: scale(1.15); }
+  input[type="range"].kelvin-track {
+    background: linear-gradient(90deg, #ff6c0c 0%, #ffa73b 30%, #ffd599 58%, #fff6ea 85%, #d6e8ff 100%);
+  }
+
+  .btn {
+    display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+    padding: 8px 14px; border-radius: 10px;
+    background: var(--card); border: 1px solid var(--border);
+    color: var(--text); font-size: 12.5px; font-weight: 600; cursor: pointer;
+    transition: all .15s ease;
+  }
+  .btn:hover { background: var(--card-hover); border-color: rgba(255,255,255,0.18); }
+  .btn.primary {
+    background: linear-gradient(135deg, var(--accent), var(--accent-2));
+    border-color: transparent; color: #fff;
+  }
+  .btn.primary:hover { filter: brightness(1.08); }
+  .btn.amber { background: rgba(247, 178, 59, 0.18); border-color: rgba(247, 178, 59, 0.45); color: #ffd07a; }
+  .btn.green { background: rgba(56, 211, 136, 0.18); border-color: rgba(56, 211, 136, 0.45); color: #75f0b2; }
+  .btn.danger { background: rgba(242, 95, 102, 0.14); border-color: rgba(242, 95, 102, 0.35); color: #ff9499; }
+  .btn.sm { padding: 5px 10px; font-size: 11.5px; border-radius: 8px; }
+  .btn.active-opt {
+    background: rgba(90, 163, 255, 0.24); border-color: var(--border-hi); color: #fff;
+  }
+
+  .option-cards { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  .opt-card {
+    padding: 12px 14px; border-radius: var(--radius-sm);
+    background: var(--card); border: 1px solid var(--border);
+    cursor: pointer; text-align: left; transition: all .15s;
+  }
+  .opt-card:hover { background: var(--card-hover); }
+  .opt-card.active {
+    background: linear-gradient(135deg, rgba(90,163,255,0.22), rgba(139,109,255,0.14));
+    border-color: var(--border-hi);
+  }
+  .opt-card .oc-title { font-weight: 700; font-size: 13px; color: var(--text); }
+  .opt-card .oc-desc { font-size: 11.5px; color: var(--muted); margin-top: 3px; }
+
+  .toggle-row {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    padding: 10px 13px; border-radius: var(--radius-sm);
+    background: var(--card); border: 1px solid var(--border);
+  }
+  .toggle-row .tr-label { font-size: 13px; font-weight: 600; }
+  .toggle-row .tr-sub { font-size: 11.5px; color: var(--muted); }
+  .switch {
+    position: relative; width: 42px; height: 24px; flex-shrink: 0;
+  }
+  .switch input { opacity: 0; width: 0; height: 0; }
+  .switch .knob {
+    position: absolute; inset: 0; border-radius: 999px; cursor: pointer;
+    background: rgba(255,255,255,0.16); transition: background .2s;
+  }
+  .switch .knob::before {
+    content: ""; position: absolute; width: 18px; height: 18px; left: 3px; top: 3px;
+    border-radius: 50%; background: #fff; transition: transform .2s;
+  }
+  .switch input:checked + .knob { background: var(--green); }
+  .switch input:checked + .knob::before { transform: translateX(18px); }
+
+  .num-input, .select-input {
+    background: rgba(11, 14, 20, 0.75); color: var(--text);
+    border: 1px solid var(--border); border-radius: 9px;
+    padding: 7px 10px; font-size: 13px; font-family: inherit; outline: none;
+  }
+  .num-input:focus, .select-input:focus { border-color: var(--accent); }
+  .num-input { width: 72px; text-align: center; font-weight: 700; }
+
+  /* AUDIO EQUALIZER BARS */
+  .eq-wrap {
+    display: flex; flex-direction: column; gap: 10px;
+    background: var(--card); border: 1px solid var(--border);
+    padding: 14px; border-radius: var(--radius-sm);
+  }
+  .eq-row { display: grid; grid-template-columns: 62px 1fr 40px; align-items: center; gap: 10px; font-size: 12px; }
+  .eq-track { height: 10px; border-radius: 999px; background: rgba(0,0,0,0.45); overflow: hidden; }
+  .eq-fill { height: 100%; border-radius: 999px; width: 0%; transition: width .06s linear; }
+
+  .color-row { display: flex; align-items: center; gap: 12px; }
+  input[type="color"] {
+    width: 46px; height: 34px; border: 1px solid var(--border);
+    border-radius: 9px; background: transparent; cursor: pointer; padding: 2px;
+  }
+
+  /* MODAL FOR PROFILE NAME */
+  .modal-backdrop {
+    position: fixed; inset: 0; background: rgba(4, 6, 10, 0.72);
+    backdrop-filter: blur(8px); display: none;
+    align-items: center; justify-content: center; z-index: 99;
+  }
+  .modal-backdrop.open { display: flex; }
+  .modal {
+    width: 380px; background: #181e2c; border: 1px solid var(--border);
+    border-radius: 16px; padding: 20px; display: flex; flex-direction: column; gap: 14px;
+    box-shadow: 0 20px 60px rgba(0,0,0,0.6);
+  }
+  .modal h3 { margin: 0; font-size: 16px; }
+  .modal input[type="text"] {
+    width: 100%; padding: 10px 12px; border-radius: 10px;
+    background: #0d111a; color: var(--text); border: 1px solid var(--border);
+    font-size: 13.5px; outline: none;
+  }
+  .modal input[type="text"]:focus { border-color: var(--accent); }
+  .modal-btns { display: flex; justify-content: flex-end; gap: 8px; }
+
+  .toast {
+    position: fixed; bottom: 18px; right: 20px;
+    background: #1d2638; color: var(--text);
+    border: 1px solid var(--border-hi); border-radius: 11px;
+    padding: 10px 16px; font-size: 12.5px; font-weight: 600;
+    box-shadow: 0 10px 30px rgba(0,0,0,0.45);
+    opacity: 0; transform: translateY(10px); pointer-events: none;
+    transition: all .2s ease; z-index: 120;
+  }
+  .toast.show { opacity: 1; transform: translateY(0); }
+
+  ::-webkit-scrollbar { width: 7px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: rgba(255,255,255,0.14); border-radius: 999px; }
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- TOPBAR -->
+  <header class="topbar">
+    <div class="brand">
+      <img src="/icon.png" alt="Logo" />
+      <div>
+        <div class="brand-title">LightControl</div>
+        <div class="brand-sub"><span id="hwDot" class="dot"></span><span id="hwStatus">Verbinde...</span></div>
+      </div>
+    </div>
+
+    <div class="global-bright">
+      <span>Helligkeit</span>
+      <input id="brightness" type="range" min="1" max="100" value="80" />
+      <span id="brightnessVal" class="val">80%</span>
+    </div>
+
+    <div class="topbar-right">
+      <button id="powerBtn" class="power-btn on" onclick="togglePower()">⏻&nbsp; Eingeschaltet</button>
+    </div>
+  </header>
+
+  <!-- SIDEBAR -->
+  <aside class="sidebar">
+    <div class="nav-section">Beleuchtung</div>
+    <button class="nav-btn active" data-tab="warm_white" onclick="selectTab('warm_white', true)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
+      Warmweiß &amp; Farbe
+    </button>
+    <button class="nav-btn" data-tab="rainbow" onclick="selectTab('rainbow', true)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 17a10 10 0 0 0-20 0"/><path d="M6 17a6 6 0 0 1 12 0"/><path d="M10 17a2 2 0 0 1 4 0"/></svg>
+      Regenbogen Kreis
+    </button>
+    <button class="nav-btn" data-tab="ambilight" onclick="selectTab('ambilight', true)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
+      Ambilight
+    </button>
+    <button class="nav-btn" data-tab="music" onclick="selectTab('music', true)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+      Musik-Sync
+    </button>
+
+    <div class="nav-section">System</div>
+    <button class="nav-btn" data-tab="setup" onclick="selectTab('setup', false)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+      Setup &amp; Sicherheit
+    </button>
+
+    <div class="sidebar-footer">
+      <div style="font-size:11px; color:var(--muted); padding:0 6px; line-height:1.4;">
+        Fenster schließen lässt LightControl im Tray weiterlaufen.
+      </div>
+      <button class="quit-btn" onclick="quitApp()">App komplett beenden</button>
+    </div>
+  </aside>
+
+  <!-- MAIN AREA -->
+  <main class="main">
+    <!-- PROFILES -->
+    <section class="profiles-card">
+      <div class="profiles-hdr">
+        <span class="profiles-title">Profile</span>
+        <label style="display:inline-flex;align-items:center;gap:6px;font-size:11.5px;color:var(--muted);cursor:pointer;">
+          <input id="autoSaveProfile" type="checkbox" checked onchange="patchConfig({auto_save_profile: this.checked})" />
+          Änderungen automatisch im Profil speichern
+        </label>
+        <div class="profile-actions">
+          <button id="saveProfileBtn" class="btn sm green" style="display:none;" onclick="saveActiveProfile()">Änderungen speichern</button>
+          <button class="btn sm primary" onclick="openProfileModal('new')">+ Neues Profil</button>
+          <button class="btn sm" onclick="openProfileModal('rename')">Umbenennen</button>
+          <button class="btn sm danger" onclick="deleteActiveProfile()">Löschen</button>
+        </div>
+      </div>
+      <div id="profilePills" class="profile-pills"></div>
+    </section>
+
+    <!-- LIVE 3-SIDE MONITOR PREVIEW -->
+    <section class="hero-card">
+      <div class="preview-wrap">
+        <canvas id="previewCanvas" width="390" height="158"></canvas>
+      </div>
+      <div class="hero-meta">
+        <span id="heroBadge" class="hero-badge">LIVE · 66 LEDs</span>
+        <div id="heroModeName" class="hero-mode-name">Warmweiß</div>
+        <div id="heroDesc" class="hero-desc">Alle Änderungen werden sofort live an deinen Controller gesendet und automatisch gespeichert.</div>
+      </div>
+    </section>
+
+    <!-- TAB: WARM WHITE -->
+    <section id="panel-warm_white" class="panel active">
+      <div class="panel-title">Warmweiß (wenig Blaulicht) &amp; Statische Farbe</div>
+      <div class="grid-4">
+        <button class="preset-tile" style="background:linear-gradient(135deg,#ff7614,#e85b08);color:#1d0b00;" onclick="applyWarmPreset(1850,255,72,0)">
+          <span class="pt-name">Kerzenlicht</span><span class="pt-sub">1850 K · 0% Blau</span>
+        </button>
+        <button class="preset-tile" style="background:linear-gradient(135deg,#ff942a,#f07814);color:#1d0d00;" onclick="applyWarmPreset(2200,255,98,6)">
+          <span class="pt-name">Abendlicht</span><span class="pt-sub">2200 K · Sehr warm</span>
+        </button>
+        <button class="preset-tile" style="background:linear-gradient(135deg,#ffb552,#f59c38);color:#1d1100;" onclick="applyWarmPreset(2700,255,128,22)">
+          <span class="pt-name">Warmweiß</span><span class="pt-sub">2700 K · Gemütlich</span>
+        </button>
+        <button class="preset-tile" style="background:linear-gradient(135deg,#ffe2b8,#f2cca0);color:#1f170c;" onclick="applyWarmPreset(4000,255,168,84)">
+          <span class="pt-name">Neutralweiß</span><span class="pt-sub">4000 K · Arbeitslicht</span>
+        </button>
+      </div>
+
+      <div class="slider-group">
+        <div class="slider-hdr">
+          <label>Farbtemperatur (niedriger = weniger Blaulicht)</label>
+          <span id="kelvinVal" class="sval">1950 K</span>
+        </div>
+        <input id="kelvin" class="kelvin-track" type="range" min="1600" max="6500" step="25" value="1950" />
+      </div>
+
+      <div class="color-row">
+        <input id="colorPicker" type="color" value="#ff7612" />
+        <div class="grid-2" style="flex:1; gap:10px;">
+          <div class="slider-group">
+            <div class="slider-hdr"><label>Rot</label><span id="rVal" class="sval">255</span></div>
+            <input id="staticR" type="range" min="0" max="255" value="255" />
+          </div>
+          <div class="slider-group">
+            <div class="slider-hdr"><label>Grün</label><span id="gVal" class="sval">118</span></div>
+            <input id="staticG" type="range" min="0" max="255" value="118" />
+          </div>
+        </div>
+        <div class="slider-group" style="width:155px;">
+          <div class="slider-hdr"><label>Blau (niedrig halten)</label><span id="bVal" class="sval">18</span></div>
+          <input id="staticB" type="range" min="0" max="255" value="18" />
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB: RAINBOW -->
+    <section id="panel-rainbow" class="panel">
+      <div class="panel-title">Regenbogen im Kreis um den Monitor</div>
+      <div class="panel-sub">Der Farbverlauf läuft nahtlos um alle 3 Monitorseiten herum.</div>
+
+      <div class="slider-group">
+        <div class="slider-hdr">
+          <label>Geschwindigkeit (Umläufe pro Sekunde)</label>
+          <span id="rbSpeedVal" class="sval">0.18 /s</span>
+        </div>
+        <input id="rbSpeed" type="range" min="0.02" max="2.00" step="0.01" value="0.18" />
+      </div>
+
+      <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <button class="btn sm" onclick="setRainbowSpeed(0.05)">Sehr sanft</button>
+        <button class="btn sm" onclick="setRainbowSpeed(0.16)">Entspannt</button>
+        <button class="btn sm" onclick="setRainbowSpeed(0.38)">Mittel</button>
+        <button class="btn sm" onclick="setRainbowSpeed(0.85)">Schnell</button>
+        <button class="btn sm" onclick="setRainbowSpeed(1.55)">Turbo</button>
+      </div>
+
+      <div class="option-cards">
+        <button id="dirCW" class="opt-card active" onclick="setRainbowDir(1)">
+          <div class="oc-title">↻ Im Uhrzeigersinn</div>
+          <div class="oc-desc">Links → Oben → Rechts</div>
+        </button>
+        <button id="dirCCW" class="opt-card" onclick="setRainbowDir(-1)">
+          <div class="oc-title">↺ Gegen den Uhrzeigersinn</div>
+          <div class="oc-desc">Rechts → Oben → Links</div>
+        </button>
+      </div>
+
+      <div class="grid-2">
+        <div class="slider-group">
+          <div class="slider-hdr"><label>Farbzyklen auf dem Streifen</label><span id="rbCyclesVal" class="sval">1.00x</span></div>
+          <input id="rbCycles" type="range" min="0.25" max="3.00" step="0.05" value="1.0" />
+        </div>
+        <div class="slider-group">
+          <div class="slider-hdr"><label>Farbsättigung</label><span id="rbSatVal" class="sval">100%</span></div>
+          <input id="rbSat" type="range" min="0.25" max="1.00" step="0.01" value="1.0" />
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB: AMBILIGHT -->
+    <section id="panel-ambilight" class="panel">
+      <div class="panel-title">
+        <span>Ambilight / Screen-Sync (3-seitig)</span>
+        <span id="ambiFpsBadge" style="font-size:11.5px; color:var(--green); font-weight:600;">-- FPS</span>
+      </div>
+      <div class="panel-sub">In der Vorschau oben siehst du live dein erfasstes Monitorbild + die resultierenden LED-Farben.</div>
+
+      <div id="monitorCards" class="option-cards"></div>
+
+      <div class="grid-2">
+        <div class="slider-group">
+          <div class="slider-hdr"><label>Bereichs-Größe &amp; Weichzeichnung</label><span id="ambiBlurVal" class="sval">Stufe 3</span></div>
+          <input id="ambiBlur" type="range" min="0" max="6" step="1" value="3" />
+        </div>
+        <div class="slider-group">
+          <div class="slider-hdr"><label>Abtast-Tiefe vom Bildschirmrand</label><span id="ambiDepthVal" class="sval">22%</span></div>
+          <input id="ambiDepth" type="range" min="6" max="40" step="1" value="22" />
+        </div>
+        <div class="slider-group">
+          <div class="slider-hdr"><label>Schwarzwert-Filter (Schwarz = Aus)</label><span id="ambiBlackVal" class="sval">18</span></div>
+          <input id="ambiBlack" type="range" min="0" max="55" step="1" value="18" />
+        </div>
+        <div class="slider-group">
+          <div class="slider-hdr"><label>Zeitliche Glättung (Reaktionszeit)</label><span id="ambiSmoothVal" class="sval">40%</span></div>
+          <input id="ambiSmooth" type="range" min="0.00" max="0.85" step="0.02" value="0.40" />
+        </div>
+        <div class="slider-group">
+          <div class="slider-hdr"><label>Farbsättigung</label><span id="ambiSatVal" class="sval">1.28x</span></div>
+          <input id="ambiSat" type="range" min="0.60" max="2.20" step="0.05" value="1.28" />
+        </div>
+        <div class="slider-group">
+          <div class="slider-hdr"><label>Helligkeits-Boost</label><span id="ambiBoostVal" class="sval">1.20x</span></div>
+          <input id="ambiBoost" type="range" min="0.60" max="2.50" step="0.05" value="1.20" />
+        </div>
+        <div class="slider-group">
+          <div class="slider-hdr"><label>Farb-Dominanz (Akzente betonen)</label><span id="ambiVibVal" class="sval">20%</span></div>
+          <input id="ambiVib" type="range" min="0.0" max="1.0" step="0.05" value="0.20" />
+        </div>
+        <div class="slider-group">
+          <div class="slider-hdr"><label>Warmes Grundlicht bei Schwarz</label><span id="ambiFloorVal" class="sval">0</span></div>
+          <input id="ambiFloor" type="range" min="0" max="28" step="1" value="0" />
+        </div>
+        <div class="slider-group">
+          <div class="slider-hdr"><label>Abend-Blaulichtfilter im Ambilight</label><span id="ambiWarmthVal" class="sval">0%</span></div>
+          <input id="ambiWarmth" type="range" min="0.00" max="0.55" step="0.02" value="0.00" />
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB: MUSIC SYNC -->
+    <section id="panel-music" class="panel">
+      <div class="panel-title">Musik-Sync (PC-Audio über WASAPI Loopback)</div>
+      <div class="panel-sub">Reagiert direkt auf deinen Windows-Ton (Headset oder Lautsprecher) – kein Mikrofon nötig.</div>
+
+      <div class="option-cards">
+        <button class="opt-card" data-mstyle="spectrum" onclick="setMusicStyle('spectrum')">
+          <div class="oc-title">Spektrum-Welle</div>
+          <div class="oc-desc">Bass seitlich, Mitten oben, Höhen im Zentrum</div>
+        </button>
+        <button class="opt-card" data-mstyle="rainbow_beat" onclick="setMusicStyle('rainbow_beat')">
+          <div class="oc-title">Regenbogen-Beat</div>
+          <div class="oc-desc">Kreis-Regenbogen pulsiert &amp; beschleunigt zum Takt</div>
+        </button>
+        <button class="opt-card" data-mstyle="vu_meter" onclick="setMusicStyle('vu_meter')">
+          <div class="oc-title">Symmetrisches VU-Meter</div>
+          <div class="oc-desc">Steigt von beiden Seiten zur Monitor-Mitte</div>
+        </button>
+        <button class="opt-card" data-mstyle="warm_beat" onclick="setMusicStyle('warm_beat')">
+          <div class="oc-title">Warm-Beat</div>
+          <div class="oc-desc">Augenfreundliches Warmweiß-Pulsieren ohne Blaulicht</div>
+        </button>
+      </div>
+
+      <div class="grid-2">
+        <div class="slider-group">
+          <div class="slider-hdr"><label>Empfindlichkeit</label><span id="musicSensVal" class="sval">1.50x</span></div>
+          <input id="musicSens" type="range" min="0.30" max="4.00" step="0.05" value="1.50" />
+        </div>
+        <div class="slider-group">
+          <div class="slider-hdr"><label>Glättung</label><span id="musicSmoothVal" class="sval">30%</span></div>
+          <input id="musicSmooth" type="range" min="0.00" max="0.80" step="0.02" value="0.30" />
+        </div>
+      </div>
+
+      <div class="eq-wrap">
+        <div class="eq-row"><span>Bass</span><div class="eq-track"><div id="eqBass" class="eq-fill" style="background:linear-gradient(90deg,#ff4d6d,#ff8e53)"></div></div><span id="eqBassV">0%</span></div>
+        <div class="eq-row"><span>Mitten</span><div class="eq-track"><div id="eqMid" class="eq-fill" style="background:linear-gradient(90deg,#2fd489,#42e6c5)"></div></div><span id="eqMidV">0%</span></div>
+        <div class="eq-row"><span>Höhen</span><div class="eq-track"><div id="eqTreb" class="eq-fill" style="background:linear-gradient(90deg,#4f9cf9,#9b72ff)"></div></div><span id="eqTrebV">0%</span></div>
+      </div>
+    </section>
+
+    <!-- TAB: SETUP & SECURITY -->
+    <section id="panel-setup" class="panel">
+      <div class="panel-title">Setup, Kalibrierung &amp; Sicherheit</div>
+
+      <div class="option-cards">
+        <button id="cornerBL" class="opt-card active" onclick="patchConfig({start_corner:'bottom_left'})">
+          <div class="oc-title">USB-Kabel: Unten Links</div>
+          <div class="oc-desc">Streifen läuft Links → Oben → Rechts (Sicht von vorne)</div>
+        </button>
+        <button id="cornerBR" class="opt-card" onclick="patchConfig({start_corner:'bottom_right'})">
+          <div class="oc-title">USB-Kabel: Unten Rechts</div>
+          <div class="oc-desc">Streifen läuft Rechts → Oben → Links (Sicht von vorne)</div>
+        </button>
+      </div>
+
+      <div class="toggle-row" style="flex-wrap:wrap;">
+        <div style="display:flex; align-items:center; gap:12px; flex-wrap:wrap;">
+          <span>Links (Rot): <input id="leftLeds" class="num-input" type="number" min="0" max="120" value="16" onchange="updateSides()" /></span>
+          <span>Oben (Grün): <input id="topLeds" class="num-input" type="number" min="0" max="120" value="34" onchange="updateSides()" /></span>
+          <span>Rechts (Blau): <input id="rightLeds" class="num-input" type="number" min="0" max="120" value="16" onchange="updateSides()" /></span>
+          <span id="ledSumBadge" style="font-size:12px; font-weight:700; color:var(--green);">66 / 66 ✓</span>
+        </div>
+        <button class="btn primary sm" onclick="startCalibrate()">Kalibrier-Test starten</button>
+      </div>
+
+      <div class="toggle-row">
+        <div>
+          <div class="tr-label">Farbreihenfolge</div>
+          <div class="tr-sub">Nur ändern, falls Rot/Grün beim Kalibrier-Test vertauscht sind.</div>
+        </div>
+        <select id="colorOrder" class="select-input" onchange="patchConfig({color_order: this.value})">
+          <option value="RGB">RGB (Standard)</option>
+          <option value="GRB">GRB</option>
+          <option value="BRG">BRG</option>
+          <option value="RBG">RBG</option>
+          <option value="GBR">GBR</option>
+          <option value="BGR">BGR</option>
+        </select>
+      </div>
+
+      <div class="toggle-row">
+        <div>
+          <div class="tr-label">Auto-URL-Tastatur im Controller deaktivieren (Sicherheit)</div>
+          <div class="tr-sub">Schaltet das versteckte USB-Tastatur-Feature (Befehl 0x93 0x00) dauerhaft ab.</div>
+        </div>
+        <button id="disableUrlBtn" class="btn amber" onclick="disableUrlKeyboard()">Jetzt deaktivieren</button>
+      </div>
+
+      <div class="toggle-row">
+        <div>
+          <div class="tr-label">Automatisch ausschalten bei PC-Sperre (Win+L)</div>
+          <div class="tr-sub">Geht beim Entsperren automatisch wieder an.</div>
+        </div>
+        <label class="switch"><input id="autoOffLock" type="checkbox" checked onchange="patchConfig({auto_off_on_lock: this.checked})" /><span class="knob"></span></label>
+      </div>
+
+      <div class="toggle-row">
+        <div>
+          <div class="tr-label">LEDs beim Beenden ausschalten</div>
+          <div class="tr-sub">Schaltet den Streifen dunkel, wenn du LightControl komplett beendest.</div>
+        </div>
+        <label class="switch"><input id="autoOffExit" type="checkbox" checked onchange="patchConfig({auto_off_on_exit: this.checked})" /><span class="knob"></span></label>
+      </div>
+
+      <div class="toggle-row">
+        <div>
+          <div class="tr-label">Mit Windows starten (Autostart im Tray)</div>
+          <div class="tr-sub">Startet leise im Hintergrund mit deinem letzten aktiven Profil.</div>
+        </div>
+        <label class="switch"><input id="autostartToggle" type="checkbox" onchange="toggleAutostart(this.checked)" /><span class="knob"></span></label>
+      </div>
+
+      <div class="toggle-row">
+        <div>
+          <div class="tr-label">Desktop-Symbol mit Icon</div>
+          <div class="tr-sub">Erstellt bzw. aktualisiert die LightControl-Verknüpfung auf deinem Desktop.</div>
+        </div>
+        <button class="btn" onclick="createDesktopShortcut()">Desktop-Symbol erstellen</button>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- MODAL -->
+<div id="profileModal" class="modal-backdrop">
+  <div class="modal">
+    <h3 id="modalTitle">Neues Profil speichern</h3>
+    <input id="modalInput" type="text" placeholder="z. B. Kino Ambilight, Nachtlicht..." />
+    <div class="modal-btns">
+      <button class="btn" onclick="closeProfileModal()">Abbrechen</button>
+      <button class="btn primary" onclick="confirmProfileModal()">Speichern</button>
+    </div>
+  </div>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script>
+let state = null;
+let activeTab = 'warm_white';
+let modalMode = 'new';
+let patchTimer = null;
+let pendingPatch = {};
+let screenImgCanvas = document.createElement('canvas');
+screenImgCanvas.width = 64;
+screenImgCanvas.height = 36;
+let screenImgCtx = screenImgCanvas.getContext('2d');
+
+const MODE_INFO = {
+  warm_white: { name: 'Warmweiß & Farbe', desc: 'Ruhiges, augenschonendes Licht mit minimalem Blaulichtanteil.' },
+  rainbow: { name: 'Regenbogen im Kreis', desc: 'Fließender Farbverlauf rund um alle drei Monitorseiten.' },
+  ambilight: { name: 'Ambilight (Screen-Sync)', desc: 'Passt jede der 66 LEDs live an die Ränder deines Monitors an.' },
+  music: { name: 'Musik-Sync (PC-Audio)', desc: 'Reagiert live über WASAPI Loopback auf Bass, Mitten und Höhen.' },
+  calibrate: { name: 'Kalibrier-Test', desc: 'Links = Rot · Oben = Grün · Rechts = Blau · LED #1 = blinkend Weiß.' }
+};
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  clearTimeout(t._tm);
+  t._tm = setTimeout(() => t.classList.remove('show'), 2400);
+}
+
+async function api(url, method='GET', body=null) {
+  const opts = { method, headers: { 'Content-Type': 'application/json' } };
+  if (body !== null) opts.body = JSON.stringify(body);
+  const res = await fetch(url, opts);
+  return await res.json();
+}
+
+function patchConfig(obj, immediate=false) {
+  Object.assign(pendingPatch, obj);
+  if (state && state.config) Object.assign(state.config, obj);
+  clearTimeout(patchTimer);
+  const flush = async () => {
+    const payload = { ...pendingPatch };
+    pendingPatch = {};
+    if (Object.keys(payload).length === 0) return;
+    const res = await api('/api/config', 'POST', payload);
+    if (res.config) {
+      state.config = res.config;
+      renderConfigUI();
+    }
+  };
+  if (immediate) flush(); else patchTimer = setTimeout(flush, 35);
+}
+
+function selectTab(tab, activateMode) {
+  activeTab = tab;
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
+  document.querySelectorAll('.panel').forEach(p => p.classList.toggle('active', p.id === 'panel-' + tab));
+  if (activateMode && state && state.config && state.config.mode !== tab) {
+    patchConfig({ mode: tab }, true);
+  }
+}
+
+function rgbToHex(r, g, b) {
+  return '#' + [r, g, b].map(x => Math.max(0, Math.min(255, Math.round(x))).toString(16).padStart(2, '0')).join('');
+}
+
+function hexToRgb(hex) {
+  const v = parseInt(hex.replace('#', ''), 16);
+  return [(v >> 16) & 255, (v >> 8) & 255, v & 255];
+}
+
+function profileModeColor(p) {
+  const m = p.mode || 'warm_white';
+  if (m === 'warm_white') return rgbToHex(p.static_r ?? 255, p.static_g ?? 150, p.static_b ?? 40);
+  if (m === 'rainbow') return 'linear-gradient(135deg,#ff4d6d,#ffd166,#38d388,#4f9cf9)';
+  if (m === 'ambilight') return '#4f9cf9';
+  if (m === 'music') return '#c77dff';
+  return '#8c9ab2';
+}
+
+function renderProfiles() {
+  const cfg = state.config;
+  const wrap = document.getElementById('profilePills');
+  wrap.innerHTML = '';
+  for (const [name, pdata] of Object.entries(cfg.profiles || {})) {
+    const btn = document.createElement('button');
+    btn.className = 'pill' + (name === cfg.active_profile ? ' active' : '');
+    const dot = document.createElement('span');
+    dot.className = 'mode-dot';
+    dot.style.background = profileModeColor(pdata);
+    btn.appendChild(dot);
+    btn.appendChild(document.createTextNode(name));
+    btn.onclick = () => applyProfile(name);
+    wrap.appendChild(btn);
+  }
+  document.getElementById('autoSaveProfile').checked = !!cfg.auto_save_profile;
+  const saveBtn = document.getElementById('saveProfileBtn');
+  saveBtn.style.display = (!cfg.auto_save_profile && cfg.profile_dirty) ? 'inline-flex' : 'none';
+}
+
+function renderMonitors() {
+  const wrap = document.getElementById('monitorCards');
+  wrap.innerHTML = '';
+  const curIdx = state.config.monitor_index || 0;
+  (state.monitors || []).forEach(m => {
+    const btn = document.createElement('button');
+    btn.className = 'opt-card' + (m.index === curIdx ? ' active' : '');
+    btn.innerHTML = `<div class="oc-title">Monitor ${m.index + 1} ${m.is_primary ? '· Hauptmonitor' : ''}</div>` +
+                    `<div class="oc-desc">${m.width} × ${m.height} px</div>`;
+    btn.onclick = () => patchConfig({ monitor_index: m.index, mode: 'ambilight' }, true);
+    wrap.appendChild(btn);
+  });
+}
+
+function renderConfigUI() {
+  if (!state) return;
+  const c = state.config;
+
+  // Power & brightness
+  const pb = document.getElementById('powerBtn');
+  pb.className = 'power-btn ' + (c.power_on ? 'on' : 'off');
+  pb.innerHTML = c.power_on ? '⏻&nbsp; Eingeschaltet' : '⏻&nbsp; Ausgeschaltet';
+
+  document.getElementById('brightness').value = c.brightness;
+  document.getElementById('brightnessVal').textContent = c.brightness + '%';
+
+  // Hero mode description
+  const mi = MODE_INFO[c.mode] || MODE_INFO.warm_white;
+  document.getElementById('heroModeName').textContent = mi.name;
+  document.getElementById('heroDesc').textContent = mi.desc;
+
+  // Warm white
+  document.getElementById('kelvin').value = c.kelvin;
+  document.getElementById('kelvinVal').textContent = c.kelvin + ' K';
+  document.getElementById('staticR').value = c.static_r;
+  document.getElementById('rVal').textContent = c.static_r;
+  document.getElementById('staticG').value = c.static_g;
+  document.getElementById('gVal').textContent = c.static_g;
+  document.getElementById('staticB').value = c.static_b;
+  document.getElementById('bVal').textContent = c.static_b;
+  document.getElementById('colorPicker').value = rgbToHex(c.static_r, c.static_g, c.static_b);
+
+  // Rainbow
+  document.getElementById('rbSpeed').value = c.rainbow_speed;
+  document.getElementById('rbSpeedVal').textContent = Number(c.rainbow_speed).toFixed(2) + ' /s';
+  document.getElementById('dirCW').classList.toggle('active', c.rainbow_direction === 1);
+  document.getElementById('dirCCW').classList.toggle('active', c.rainbow_direction === -1);
+  document.getElementById('rbCycles').value = c.rainbow_cycles;
+  document.getElementById('rbCyclesVal').textContent = Number(c.rainbow_cycles).toFixed(2) + 'x';
+  document.getElementById('rbSat').value = c.rainbow_saturation;
+  document.getElementById('rbSatVal').textContent = Math.round(c.rainbow_saturation * 100) + '%';
+
+  // Ambilight
+  document.getElementById('ambiBlur').value = c.ambi_area_blur ?? 3;
+  document.getElementById('ambiBlurVal').textContent = 'Stufe ' + (c.ambi_area_blur ?? 3);
+  document.getElementById('ambiBoost').value = c.ambi_boost;
+  document.getElementById('ambiBoostVal').textContent = Number(c.ambi_boost).toFixed(2) + 'x';
+  document.getElementById('ambiVib').value = c.ambi_vibrance;
+  document.getElementById('ambiVibVal').textContent = Math.round(c.ambi_vibrance * 100) + '%';
+  document.getElementById('ambiSat').value = c.ambi_saturation;
+  document.getElementById('ambiSatVal').textContent = Number(c.ambi_saturation).toFixed(2) + 'x';
+  document.getElementById('ambiSmooth').value = c.ambi_smoothing;
+  document.getElementById('ambiSmoothVal').textContent = Math.round(c.ambi_smoothing * 100) + '%';
+  document.getElementById('ambiDepth').value = c.ambi_depth_pct;
+  document.getElementById('ambiDepthVal').textContent = c.ambi_depth_pct + '%';
+  document.getElementById('ambiFloor').value = c.ambi_floor;
+  document.getElementById('ambiFloorVal').textContent = c.ambi_floor;
+  document.getElementById('ambiBlack').value = c.ambi_black_threshold;
+  document.getElementById('ambiBlackVal').textContent = c.ambi_black_threshold;
+  document.getElementById('ambiWarmth').value = c.ambi_warmth;
+  document.getElementById('ambiWarmthVal').textContent = Math.round(c.ambi_warmth * 100) + '%';
+  renderMonitors();
+
+  // Music
+  document.querySelectorAll('[data-mstyle]').forEach(el =>
+    el.classList.toggle('active', el.dataset.mstyle === c.music_style)
+  );
+  document.getElementById('musicSens').value = c.music_sensitivity;
+  document.getElementById('musicSensVal').textContent = Number(c.music_sensitivity).toFixed(2) + 'x';
+  document.getElementById('musicSmooth').value = c.music_smoothing;
+  document.getElementById('musicSmoothVal').textContent = Math.round(c.music_smoothing * 100) + '%';
+
+  // Setup
+  document.getElementById('cornerBL').classList.toggle('active', c.start_corner === 'bottom_left');
+  document.getElementById('cornerBR').classList.toggle('active', c.start_corner === 'bottom_right');
+  document.getElementById('leftLeds').value = c.left_leds;
+  document.getElementById('topLeds').value = c.top_leds;
+  document.getElementById('rightLeds').value = c.right_leds;
+  const sum = c.left_leds + c.top_leds + c.right_leds;
+  const sumEl = document.getElementById('ledSumBadge');
+  sumEl.textContent = sum === c.led_count ? `${sum} / ${c.led_count} ✓` : `${sum} / ${c.led_count} (sollte ${c.led_count})`;
+  sumEl.style.color = sum === c.led_count ? 'var(--green)' : 'var(--amber)';
+  document.getElementById('colorOrder').value = c.color_order;
+  document.getElementById('autoOffLock').checked = !!c.auto_off_on_lock;
+  document.getElementById('autoOffExit').checked = !!c.auto_off_on_exit;
+
+  const urlBtn = document.getElementById('disableUrlBtn');
+  if (c.url_keyboard_disabled) {
+    urlBtn.className = 'btn green';
+    urlBtn.textContent = '✓ Im Controller deaktiviert';
+  }
+  if (state.system) {
+    document.getElementById('autostartToggle').checked = !!state.system.autostart;
+  }
+
+  renderProfiles();
+}
+
+// Actions
+async function togglePower() {
+  const res = await api('/api/power/toggle', 'POST', {});
+  state.config = res.config;
+  renderConfigUI();
+}
+
+function applyWarmPreset(k, r, g, b) {
+  patchConfig({ mode: 'warm_white', kelvin: k, static_r: r, static_g: g, static_b: b }, true);
+}
+
+function setRainbowSpeed(s) {
+  patchConfig({ mode: 'rainbow', rainbow_speed: s }, true);
+}
+
+function setRainbowDir(d) {
+  patchConfig({ mode: 'rainbow', rainbow_direction: d }, true);
+}
+
+function setMusicStyle(style) {
+  patchConfig({ mode: 'music', music_style: style }, true);
+}
+
+function updateSides() {
+  const l = Math.max(0, parseInt(document.getElementById('leftLeds').value) || 0);
+  const t = Math.max(0, parseInt(document.getElementById('topLeds').value) || 0);
+  const r = Math.max(0, parseInt(document.getElementById('rightLeds').value) || 0);
+  patchConfig({ left_leds: l, top_leds: t, right_leds: r }, true);
+}
+
+function startCalibrate() {
+  patchConfig({ mode: 'calibrate', power_on: true }, true);
+  showToast('Kalibrier-Test aktiv: Links=Rot, Oben=Grün, Rechts=Blau');
+}
+
+async function applyProfile(name) {
+  const res = await api('/api/profiles/apply', 'POST', { name });
+  if (res.ok) {
+    state.config = res.config;
+    if (['warm_white','rainbow','ambilight','music'].includes(state.config.mode)) {
+      selectTab(state.config.mode, false);
+    }
+    renderConfigUI();
+    showToast(`Profil „${name}“ geladen`);
+  }
+}
+
+async function saveActiveProfile() {
+  const name = state.config.active_profile;
+  const res = await api('/api/profiles/save', 'POST', { name });
+  if (res.ok) {
+    state.config = res.config;
+    renderConfigUI();
+    showToast(`Profil „${name}“ aktualisiert`);
+  }
+}
+
+function openProfileModal(mode) {
+  modalMode = mode;
+  document.getElementById('modalTitle').textContent = mode === 'new' ? 'Aktuelles Setup als neues Profil speichern' : 'Profil umbenennen';
+  const inp = document.getElementById('modalInput');
+  inp.value = mode === 'rename' ? (state.config.active_profile || '') : '';
+  document.getElementById('profileModal').classList.add('open');
+  setTimeout(() => inp.focus(), 40);
+}
+
+function closeProfileModal() {
+  document.getElementById('profileModal').classList.remove('open');
+}
+
+async function confirmProfileModal() {
+  const name = document.getElementById('modalInput').value.trim();
+  if (!name) return;
+  if (modalMode === 'new') {
+    const res = await api('/api/profiles/save', 'POST', { name });
+    if (res.ok) {
+      state.config = res.config;
+      renderConfigUI();
+      showToast(`Profil „${name}“ gespeichert`);
+    }
+  } else {
+    const oldName = state.config.active_profile;
+    const res = await api('/api/profiles/rename', 'POST', { old_name: oldName, new_name: name });
+    if (res.ok) {
+      state.config = res.config;
+      renderConfigUI();
+      showToast(`Umbenannt in „${name}“`);
+    }
+  }
+  closeProfileModal();
+}
+
+async function deleteActiveProfile() {
+  const name = state.config.active_profile;
+  const count = Object.keys(state.config.profiles || {}).length;
+  if (count <= 1) { showToast('Mindestens ein Profil muss bleiben.'); return; }
+  const res = await api('/api/profiles/delete', 'POST', { name });
+  if (res.ok) {
+    state.config = res.config;
+    renderConfigUI();
+    showToast(`Profil „${name}“ gelöscht`);
+  }
+}
+
+async function disableUrlKeyboard() {
+  const res = await api('/api/security/disable_url', 'POST', {});
+  if (res.ok) {
+    state.config = res.config;
+    renderConfigUI();
+    showToast('Auto-URL-Tastatur dauerhaft im Controller deaktiviert ✓');
+  } else {
+    showToast('Controller nicht verbunden');
+  }
+}
+
+async function createDesktopShortcut() {
+  const res = await api('/api/system/desktop_shortcut', 'POST', {});
+  if (res.ok) showToast('Desktop-Symbol mit Icon erstellt ✓');
+}
+
+async function toggleAutostart(enable) {
+  const res = await api('/api/system/autostart', 'POST', { enable });
+  if (res.ok) showToast(res.autostart ? 'Autostart aktiviert ✓' : 'Autostart deaktiviert');
+}
+
+async function quitApp() {
+  await api('/api/quit', 'POST', {});
+  window.close();
+}
+
+// Bind sliders
+function bindRange(id, key, valId, fmt, extraPatch={}) {
+  const el = document.getElementById(id);
+  el.addEventListener('input', () => {
+    const v = parseFloat(el.value);
+    document.getElementById(valId).textContent = fmt(v);
+    patchConfig({ ...extraPatch, [key]: v });
+  });
+}
+
+bindRange('brightness', 'brightness', 'brightnessVal', v => Math.round(v) + '%');
+bindRange('kelvin', 'kelvin', 'kelvinVal', v => Math.round(v) + ' K', { mode: 'warm_white' });
+bindRange('staticR', 'static_r', 'rVal', v => Math.round(v), { mode: 'warm_white' });
+bindRange('staticG', 'static_g', 'gVal', v => Math.round(v), { mode: 'warm_white' });
+bindRange('staticB', 'static_b', 'bVal', v => Math.round(v), { mode: 'warm_white' });
+document.getElementById('colorPicker').addEventListener('input', e => {
+  const [r, g, b] = hexToRgb(e.target.value);
+  patchConfig({ mode: 'warm_white', static_r: r, static_g: g, static_b: b });
+});
+
+bindRange('rbSpeed', 'rainbow_speed', 'rbSpeedVal', v => v.toFixed(2) + ' /s', { mode: 'rainbow' });
+bindRange('rbCycles', 'rainbow_cycles', 'rbCyclesVal', v => v.toFixed(2) + 'x', { mode: 'rainbow' });
+bindRange('rbSat', 'rainbow_saturation', 'rbSatVal', v => Math.round(v * 100) + '%', { mode: 'rainbow' });
+
+bindRange('ambiBlur', 'ambi_area_blur', 'ambiBlurVal', v => 'Stufe ' + Math.round(v), { mode: 'ambilight' });
+bindRange('ambiBoost', 'ambi_boost', 'ambiBoostVal', v => v.toFixed(2) + 'x', { mode: 'ambilight' });
+bindRange('ambiVib', 'ambi_vibrance', 'ambiVibVal', v => Math.round(v * 100) + '%', { mode: 'ambilight' });
+bindRange('ambiSat', 'ambi_saturation', 'ambiSatVal', v => v.toFixed(2) + 'x', { mode: 'ambilight' });
+bindRange('ambiSmooth', 'ambi_smoothing', 'ambiSmoothVal', v => Math.round(v * 100) + '%', { mode: 'ambilight' });
+bindRange('ambiDepth', 'ambi_depth_pct', 'ambiDepthVal', v => Math.round(v) + '%', { mode: 'ambilight' });
+bindRange('ambiFloor', 'ambi_floor', 'ambiFloorVal', v => Math.round(v), { mode: 'ambilight' });
+bindRange('ambiBlack', 'ambi_black_threshold', 'ambiBlackVal', v => Math.round(v), { mode: 'ambilight' });
+bindRange('ambiWarmth', 'ambi_warmth', 'ambiWarmthVal', v => Math.round(v * 100) + '%', { mode: 'ambilight' });
+
+bindRange('musicSens', 'music_sensitivity', 'musicSensVal', v => v.toFixed(2) + 'x', { mode: 'music' });
+bindRange('musicSmooth', 'music_smoothing', 'musicSmoothVal', v => Math.round(v * 100) + '%', { mode: 'music' });
+
+document.getElementById('modalInput').addEventListener('keydown', e => {
+  if (e.key === 'Enter') confirmProfileModal();
+  if (e.key === 'Escape') closeProfileModal();
+});
+
+// Live monitor preview drawing
+function drawPreview(live) {
+  const canvas = document.getElementById('previewCanvas');
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  ctx.clearRect(0, 0, W, H);
+
+  const x0 = 64, y0 = 32, x1 = 326, y1 = 136;
+  const cols = live.leds_cw || [];
+  const lN = state.config.left_leds || 16;
+  const tN = state.config.top_leds || 34;
+  const rN = state.config.right_leds || 16;
+
+  // Ambient halo behind monitor
+  const drawLed = (px, py, rgb) => {
+    const [r, g, b] = rgb;
+    if (r + g + b > 6) {
+      const grad = ctx.createRadialGradient(px, py, 1, px, py, 24);
+      grad.addColorStop(0, `rgba(${r},${g},${b},0.65)`);
+      grad.addColorStop(1, `rgba(${r},${g},${b},0)`);
+      ctx.fillStyle = grad;
+      ctx.beginPath(); ctx.arc(px, py, 24, 0, Math.PI * 2); ctx.fill();
+    }
+    ctx.fillStyle = `rgb(${r},${g},${b})`;
+    ctx.beginPath(); ctx.arc(px, py, 3.2, 0, Math.PI * 2); ctx.fill();
+  };
+
+  for (let i = 0; i < lN && i < cols.length; i++) {
+    const frac = (i + 0.5) / Math.max(1, lN);
+    drawLed(x0 - 12, y1 - frac * (y1 - y0), cols[i]);
+  }
+  for (let i = 0; i < tN && (lN + i) < cols.length; i++) {
+    const frac = (i + 0.5) / Math.max(1, tN);
+    drawLed(x0 + frac * (x1 - x0), y0 - 12, cols[lN + i]);
+  }
+  for (let i = 0; i < rN && (lN + tN + i) < cols.length; i++) {
+    const frac = (i + 0.5) / Math.max(1, rN);
+    drawLed(x1 + 12, y0 + frac * (y1 - y0), cols[lN + tN + i]);
+  }
+
+  // Monitor body
+  ctx.fillStyle = '#090c12';
+  ctx.strokeStyle = 'rgba(255,255,255,0.18)';
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.roundRect(x0, y0, x1 - x0, y1 - y0, 8);
+  ctx.fill();
+  ctx.stroke();
+
+  // If Ambilight live screen frame is available, render it inside the monitor!
+  if (live.screen_b64 && state.config.mode === 'ambilight') {
+    try {
+      const bin = atob(live.screen_b64);
+      const imgData = screenImgCtx.createImageData(64, 36);
+      const d = imgData.data;
+      for (let i = 0, j = 0; i < bin.length; i += 3, j += 4) {
+        d[j] = bin.charCodeAt(i);
+        d[j + 1] = bin.charCodeAt(i + 1);
+        d[j + 2] = bin.charCodeAt(i + 2);
+        d[j + 3] = 255;
+      }
+      screenImgCtx.putImageData(imgData, 0, 0);
+      ctx.save();
+      ctx.beginPath(); ctx.roundRect(x0 + 3, y0 + 3, x1 - x0 - 6, y1 - y0 - 6, 5); ctx.clip();
+      ctx.drawImage(screenImgCanvas, x0 + 3, y0 + 3, x1 - x0 - 6, y1 - y0 - 6);
+      ctx.restore();
+    } catch (_) {}
+  } else {
+    ctx.fillStyle = 'rgba(140,154,178,0.55)';
+    ctx.font = '600 11px Segoe UI';
+    ctx.textAlign = 'center';
+    ctx.fillText('MONITOR (Sicht von vorne)', (x0 + x1) / 2, (y0 + y1) / 2 + 4);
+  }
+
+  // Stand
+  ctx.fillStyle = 'rgba(255,255,255,0.14)';
+  ctx.fillRect((x0 + x1) / 2 - 14, y1, 28, 12);
+  ctx.beginPath();
+  ctx.roundRect((x0 + x1) / 2 - 44, y1 + 11, 88, 6, 3);
+  ctx.fill();
+}
+
+async function pollLive() {
+  try {
+    const data = await api('/api/live');
+    const live = data.live;
+    const dot = document.getElementById('hwDot');
+    const st = document.getElementById('hwStatus');
+    if (live.connected && live.device) {
+      dot.className = 'dot ok';
+      st.textContent = `Verbunden · ${live.device.led_count} LEDs · FW ${live.device.firmware}`;
+      document.getElementById('heroBadge').textContent = `LIVE · ${live.device.led_count} LEDs`;
+    } else if (live.connected) {
+      dot.className = 'dot ok';
+      st.textContent = 'Verbunden (1A86:FE07)';
+    } else {
+      dot.className = 'dot err';
+      st.textContent = 'Getrennt – warte auf USB...';
+    }
+
+    if (state) {
+      if (data.power_on !== state.config.power_on || data.mode !== state.config.mode || data.active_profile !== state.config.active_profile || data.profile_dirty !== state.config.profile_dirty) {
+        const full = await api('/api/state');
+        state = full;
+        if (['warm_white','rainbow','ambilight','music'].includes(state.config.mode) && activeTab !== 'setup') {
+          selectTab(state.config.mode, false);
+        }
+        renderConfigUI();
+      }
+      drawPreview(live);
+
+      if (state.config.mode === 'ambilight') {
+        document.getElementById('ambiFpsBadge').textContent = `${live.ambi_fps} FPS`;
+      }
+      if (state.config.mode === 'music' && live.audio) {
+        const s = state.config.music_sensitivity || 1.5;
+        const b = Math.min(100, Math.round(live.audio.bass * s * 100));
+        const m = Math.min(100, Math.round(live.audio.mid * s * 100));
+        const t = Math.min(100, Math.round(live.audio.treble * s * 100));
+        document.getElementById('eqBass').style.width = b + '%';
+        document.getElementById('eqMid').style.width = m + '%';
+        document.getElementById('eqTreb').style.width = t + '%';
+        document.getElementById('eqBassV').textContent = b + '%';
+        document.getElementById('eqMidV').textContent = m + '%';
+        document.getElementById('eqTrebV').textContent = t + '%';
+      }
+    }
+  } catch (_) {}
+  setTimeout(pollLive, 80);
+}
+
+async function init() {
+  state = await api('/api/state');
+  const m = state.config.mode;
+  selectTab(['warm_white','rainbow','ambilight','music'].includes(m) ? m : 'warm_white', false);
+  renderConfigUI();
+  pollLive();
+}
+init();
+</script>
+</body>
+</html>
