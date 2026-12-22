@@ -30,6 +30,7 @@ from tray_icon import SystemTrayController
 
 HOST = "127.0.0.1"
 PORT = 47821
+MAX_JSON_BODY_BYTES = 64 * 1024
 APP_TITLE = "LightControl – Monitor LED"
 APP_USER_MODEL_ID = "LightControl.MonitorLED.DesktopApp"
 APP_DIR = Path(__file__).resolve().parent
@@ -304,6 +305,8 @@ class LightControlService:
                 n = int(self.headers.get("Content-Length", "0"))
                 if n <= 0:
                     return {}
+                if n > MAX_JSON_BODY_BYTES:
+                    raise OverflowError("JSON payload too large")
                 return json.loads(self.rfile.read(n).decode("utf-8"))
 
             def do_GET(self) -> None:
@@ -350,6 +353,9 @@ class LightControlService:
                 path = self.path.split("?", 1)[0]
                 try:
                     body = self._read_json()
+                except OverflowError:
+                    self.send_error(413, "Payload Too Large")
+                    return
                 except Exception:
                     body = {}
 

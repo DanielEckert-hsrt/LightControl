@@ -99,3 +99,5 @@ jobs:
               lc_main.PORT = old_port
           print('All LightControl checks passed!')
           "
+      - name: Security regression test suite
+        run: python -m unittest discover -s tests -v
