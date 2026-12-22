@@ -10,7 +10,7 @@ Standalone local Windows desktop app to control **Robobloq / QuikLight / DX Ligh
 - **Lighting Engine (`effects_engine.py`):** 30 FPS background thread driving Warm White (calibrated for WS2812 RGB white point `4000K ≈ (255, 168, 84)`), Circular Rainbow, 3-side Ambilight, Music Sync, and RGB calibration.
 - **Ambilight (`screen_capture.py`):** Pure Win32 GDI `CreateDCW("DISPLAY")` + `HALFTONE` downscaling (`64×36`), overlapping area sampling, 1D spatial smoothing, soft-knee black suppression, luminance-gated saturation, and RGB-LED white-balance (`R=1.00, G=0.68, B=0.35`).
 - **Audio (`audio_capture.py`):** Pure Win32 WASAPI Loopback (`ole32` COM `IAudioClient` + `IAudioCaptureClient`) with 3-band Bass/Mid/Treble + beat detection and auto-gain control.
-- **Tray & Lock (`tray_icon.py`):** Pure Win32 `Shell_NotifyIconW` with dynamic profile switching and `WTSRegisterSessionNotification` (`Win+L` auto-off/on).
+- **Tray, Lock & Shutdown (`tray_icon.py`):** Pure Win32 `Shell_NotifyIconW` with dynamic profile switching, `WTSRegisterSessionNotification` (`Win+L` auto-off/on), and synchronous Windows shutdown/sleep handling (`WM_QUERYENDSESSION`, `WM_ENDSESSION`, `WM_POWERBROADCAST` with early `SetProcessShutdownParameters(0x3FF, 0)`). By default, LEDs turn off on PC shutdown/sleep (`auto_off_on_shutdown=True`) and stay on when closing the app normally (`auto_off_on_exit=False`).
 - **Config (`config.py`):** Local JSON persistence (`settings.json`, gitignored) with named profiles.
 - **Icons (`icon_gen.py`):** Pure-Python multi-resolution `.ico` + `.png` generator (`zlib`/`struct`, no Pillow).
 

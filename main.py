@@ -170,6 +170,8 @@ class LightControlService:
             on_select_profile=self.apply_profile,
             on_exit=self.request_shutdown,
             on_session_lock=self.engine.set_session_locked,
+            on_system_shutdown=self.engine.handle_system_shutdown,
+            on_system_suspend=self.engine.set_system_suspended,
         )
 
     def _get_tray_profiles(self):

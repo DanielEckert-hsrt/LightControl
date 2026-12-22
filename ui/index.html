@@ -681,6 +681,14 @@
 
       <div class="toggle-row">
         <div>
+          <div class="tr-label">LEDs beim Herunterfahren / Energiesparen ausschalten</div>
+          <div class="tr-sub">Schaltet den Streifen automatisch ab, wenn Windows herunterfährt, neu startet oder in Standby geht.</div>
+        </div>
+        <label class="switch"><input id="autoOffShutdown" type="checkbox" checked onchange="patchConfig({auto_off_on_shutdown: this.checked})" /><span class="knob"></span></label>
+      </div>
+
+      <div class="toggle-row">
+        <div>
           <div class="tr-label">Automatisch ausschalten bei PC-Sperre (Win+L)</div>
           <div class="tr-sub">Geht beim Entsperren automatisch wieder an.</div>
         </div>
@@ -689,10 +697,10 @@
 
       <div class="toggle-row">
         <div>
-          <div class="tr-label">LEDs beim Beenden ausschalten</div>
-          <div class="tr-sub">Schaltet den Streifen dunkel, wenn du LightControl komplett beendest.</div>
+          <div class="tr-label">LEDs beim normalen Beenden der App ausschalten</div>
+          <div class="tr-sub">Aus (Standard) = LEDs bleiben beim Schließen der App im aktuellen Zustand an.</div>
         </div>
-        <label class="switch"><input id="autoOffExit" type="checkbox" checked onchange="patchConfig({auto_off_on_exit: this.checked})" /><span class="knob"></span></label>
+        <label class="switch"><input id="autoOffExit" type="checkbox" onchange="patchConfig({auto_off_on_exit: this.checked})" /><span class="knob"></span></label>
       </div>
 
       <div class="toggle-row">
@@ -919,6 +927,7 @@ function renderConfigUI() {
   sumEl.textContent = sum === c.led_count ? `${sum} / ${c.led_count} ✓` : `${sum} / ${c.led_count} (sollte ${c.led_count})`;
   sumEl.style.color = sum === c.led_count ? 'var(--green)' : 'var(--amber)';
   document.getElementById('colorOrder').value = c.color_order;
+  document.getElementById('autoOffShutdown').checked = c.auto_off_on_shutdown !== false;
   document.getElementById('autoOffLock').checked = !!c.auto_off_on_lock;
   document.getElementById('autoOffExit').checked = !!c.auto_off_on_exit;
 

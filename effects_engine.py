@@ -55,6 +55,8 @@ class LightingEngine:
         self._last_static_sent: Optional[Tuple[int, int, int, str, int]] = None
         self._was_off: bool = False
         self._session_locked: bool = False
+        self._system_suspended: bool = False
+        self._system_shutting_down: bool = False
         self._ambi_fps: float = 0.0
 
         self.on_status_change: Optional[Callable[[bool, Optional[DeviceInfo]], None]] = None
@@ -77,7 +79,10 @@ class LightingEngine:
         if self._sampler is not None:
             self._sampler.close()
             self._sampler = None
-        if self.config.auto_off_on_exit and self.controller.is_connected:
+        should_turn_off = self.config.auto_off_on_exit or (
+            self._system_shutting_down and self.config.auto_off_on_shutdown
+        )
+        if should_turn_off and self.controller.is_connected:
             try:
                 self.controller.turn_off(self.config.led_count)
             except Exception:
@@ -92,6 +97,41 @@ class LightingEngine:
         with self._lock:
             self._session_locked = locked
             self._last_static_sent = None
+
+    def handle_system_shutdown(self) -> None:
+        """Synchronously turn LEDs off when Windows shuts down, restarts, or logs off."""
+        with self._lock:
+            if not self.config.auto_off_on_shutdown:
+                return
+            self._system_shutting_down = True
+            self._was_off = True
+            self._last_static_sent = None
+            self._preview_colors = [(0, 0, 0)] * self.config.led_count
+        if self.controller.is_connected:
+            try:
+                self.controller.turn_off(self.config.led_count)
+            except Exception:
+                pass
+
+    def set_system_suspended(self, suspended: bool) -> None:
+        """Turn LEDs off immediately before Sleep/Hibernate and restore on wake (or cancelled shutdown)."""
+        with self._lock:
+            self._system_suspended = suspended
+            if not suspended:
+                self._system_shutting_down = False
+                self._last_static_sent = None
+                self._last_brightness_sent = -1
+                return
+            if not self.config.auto_off_on_shutdown:
+                return
+            self._was_off = True
+            self._last_static_sent = None
+            self._preview_colors = [(0, 0, 0)] * self.config.led_count
+        if self.controller.is_connected:
+            try:
+                self.controller.turn_off(self.config.led_count)
+            except Exception:
+                pass
 
     def invalidate_cache(self) -> None:
         with self._lock:
@@ -347,7 +387,12 @@ class LightingEngine:
             last_t = now
 
             cfg = self.config
-            effective_on = cfg.power_on and not (self._session_locked and cfg.auto_off_on_lock)
+            effective_on = (
+                cfg.power_on
+                and not (self._system_shutting_down and cfg.auto_off_on_shutdown)
+                and not (self._system_suspended and cfg.auto_off_on_shutdown)
+                and not (self._session_locked and cfg.auto_off_on_lock)
+            )
 
             if effective_on and cfg.mode == "music":
                 self.audio.start()

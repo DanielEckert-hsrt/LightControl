@@ -32,7 +32,7 @@ Viele günstige Monitor-Ambilight-Streifen (z. B. Robobloq / SyncLight / QuikLig
 - **Native Windows-Integration**
   - Eigenständiges Windows-App-Fenster (`pywebview` / WebView2, kein Browserfenster) mit dunkler Titelleiste und eigenem Icon
   - Windows-Infobereich (System Tray) mit Profil-Schnellauswahl
-  - Automatisches Ausschalten beim Sperren des PCs (`Win+L`) und beim Beenden
+  - Automatisches Ausschalten beim Herunterfahren, Neustarten, Energiesparen (`WM_QUERYENDSESSION` / `WM_ENDSESSION` / `WM_POWERBROADCAST`) und Sperren des PCs (`Win+L`) – beim normalen Schließen der App bleiben die LEDs standardmäßig an (optional umschaltbar)
   - 1-Klick-Erstellung für Desktop-Verknüpfung & Windows-Autostart
   - **Sicherheit:** 1-Klick-Deaktivierung der Auto-URL-Tastatur (`RB 0x93 [0x00]`) direkt im Controller
 

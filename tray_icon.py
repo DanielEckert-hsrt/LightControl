@@ -23,10 +23,17 @@ WM_USER = 0x0400
 WM_TRAYICON = WM_USER + 20
 WM_DESTROY = 0x0002
 WM_CLOSE = 0x0010
+WM_QUERYENDSESSION = 0x0011
+WM_ENDSESSION = 0x0016
+WM_POWERBROADCAST = 0x0218
 WM_LBUTTONUP = 0x0202
 WM_LBUTTONDBLCLK = 0x0203
 WM_RBUTTONUP = 0x0205
 WM_WTSSESSION_CHANGE = 0x02B1
+
+PBT_APMSUSPEND = 0x0004
+PBT_APMRESUMESUSPEND = 0x0007
+PBT_APMRESUMEAUTOMATIC = 0x0012
 
 WTS_SESSION_LOCK = 0x7
 WTS_SESSION_UNLOCK = 0x8
@@ -145,6 +152,7 @@ _user32.PostQuitMessage.argtypes = [ctypes.c_int]
 _shell32.Shell_NotifyIconW.argtypes = [wt.DWORD, ctypes.POINTER(_NOTIFYICONDATAW)]
 _kernel32.GetModuleHandleW.restype = wt.HMODULE
 _kernel32.GetModuleHandleW.argtypes = [wt.LPCWSTR]
+_kernel32.SetProcessShutdownParameters.argtypes = [wt.DWORD, wt.DWORD]
 if _wtsapi32 is not None:
     _wtsapi32.WTSRegisterSessionNotification.argtypes = [wt.HWND, wt.DWORD]
     _wtsapi32.WTSUnRegisterSessionNotification.argtypes = [wt.HWND]
@@ -162,6 +170,8 @@ class SystemTrayController:
         on_select_profile: Callable[[str], None],
         on_exit: Callable[[], None],
         on_session_lock: Callable[[bool], None],
+        on_system_shutdown: Optional[Callable[[], None]] = None,
+        on_system_suspend: Optional[Callable[[bool], None]] = None,
     ) -> None:
         self._ico_path = ico_path
         self._on_open = on_open
@@ -170,6 +180,8 @@ class SystemTrayController:
         self._on_select_profile = on_select_profile
         self._on_exit = on_exit
         self._on_session_lock = on_session_lock
+        self._on_system_shutdown = on_system_shutdown
+        self._on_system_suspend = on_system_suspend
 
         self._hwnd: Optional[int] = None
         self._hicon: Optional[int] = None
@@ -252,6 +264,46 @@ class SystemTrayController:
             elif wparam == WTS_SESSION_UNLOCK:
                 self._on_session_lock(False)
             return 0
+        elif msg == WM_QUERYENDSESSION:
+            # Turn off LEDs immediately and synchronously before Windows tears down USB/HID
+            if self._on_system_shutdown is not None:
+                try:
+                    self._on_system_shutdown()
+                except Exception:
+                    pass
+            return 1  # TRUE: allow Windows shutdown/restart/logoff to proceed
+        elif msg == WM_ENDSESSION:
+            if wparam:
+                if self._on_system_shutdown is not None:
+                    try:
+                        self._on_system_shutdown()
+                    except Exception:
+                        pass
+                self._on_exit()
+            else:
+                # Shutdown was cancelled by user -> restore lighting state
+                if self._on_system_suspend is not None:
+                    try:
+                        self._on_system_suspend(False)
+                    except Exception:
+                        pass
+            return 0
+        elif msg == WM_POWERBROADCAST:
+            if wparam == PBT_APMSUSPEND:
+                if self._on_system_suspend is not None:
+                    try:
+                        self._on_system_suspend(True)
+                    except Exception:
+                        pass
+                return 1
+            if wparam in (PBT_APMRESUMESUSPEND, PBT_APMRESUMEAUTOMATIC):
+                if self._on_system_suspend is not None:
+                    try:
+                        self._on_system_suspend(False)
+                    except Exception:
+                        pass
+                return 1
+            return 1
         elif msg == WM_CLOSE:
             if self._nid is not None:
                 _shell32.Shell_NotifyIconW(NIM_DELETE, ctypes.byref(self._nid))
@@ -269,6 +321,11 @@ class SystemTrayController:
         return _user32.DefWindowProcW(hwnd, msg, wparam, lparam)
 
     def _run_message_loop(self) -> None:
+        # Request early shutdown notification so HID turn_off finishes before USB teardown
+        try:
+            _kernel32.SetProcessShutdownParameters(0x3FF, 0)
+        except Exception:
+            pass
         hinst = _kernel32.GetModuleHandleW(None)
         class_name = f"LightControlTrayV2_{id(self)}"
 

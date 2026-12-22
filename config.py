@@ -95,7 +95,8 @@ class AppConfig:
     mode: str = "warm_white"  # warm_white | rainbow | ambilight | music | calibrate
     brightness: int = 80  # 1..100 %
     color_order: str = "RGB"  # RGB, GRB, BRG, RBG, GBR, BGR
-    auto_off_on_exit: bool = True
+    auto_off_on_shutdown: bool = True
+    auto_off_on_exit: bool = False
     auto_off_on_lock: bool = True
     url_keyboard_disabled: bool = False
 

@@ -47,8 +47,36 @@ jobs:
               assert cfg.apply_profile('Ambilight Gaming')
               assert cfg.mode == 'ambilight'
               assert cfg.delete_profile('CI-Renamed')
+              assert cfg.auto_off_on_shutdown is True
+              assert cfg.auto_off_on_exit is False
               ico, png = generate_icon_files(Path(td) / 't.ico', Path(td) / 't.png')
               assert ico.stat().st_size > 1000 and png.stat().st_size > 500
+
+          # Verify shutdown turns off LEDs synchronously while normal exit leaves LEDs on
+          from effects_engine import LightingEngine
+          class _FakeCtrl:
+              def __init__(self):
+                  self.is_connected = True
+                  self.turned_off = 0
+                  self.disconnected = 0
+              def turn_off(self, n):
+                  self.turned_off += 1
+              def disconnect(self):
+                  self.disconnected += 1
+
+          eng1 = LightingEngine(AppConfig())
+          eng1.controller = _FakeCtrl()
+          eng1.stop()  # Normal exit with default auto_off_on_exit=False
+          assert eng1.controller.turned_off == 0 and eng1.controller.disconnected == 1
+
+          eng2 = LightingEngine(AppConfig())
+          eng2.controller = _FakeCtrl()
+          eng2.handle_system_shutdown()  # Windows WM_QUERYENDSESSION
+          assert eng2.controller.turned_off == 1
+          eng2.set_system_suspended(False)  # Cancelled shutdown / wake restores
+          assert eng2._system_shutting_down is False and eng2._system_suspended is False
+          eng2.set_system_suspended(True)  # Sleep / PBT_APMSUSPEND
+          assert eng2.controller.turned_off == 2
 
           # Verify strict Host/Origin CSRF guard on local API server
           import socket, threading, urllib.error, urllib.request
