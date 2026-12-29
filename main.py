@@ -243,16 +243,17 @@ class LightControlService:
 
     def get_full_snapshot(self) -> dict:
         with self._lock:
-            return {
-                "config": self.config.to_dict(),
-                "live": self.engine.get_live_state(),
-                "monitors": [m.to_dict() for m in self.engine.monitors],
-                "system": {
-                    "autostart": startup_shortcut_path().exists(),
-                    "desktop_shortcut": desktop_shortcut_path().exists(),
-                    "app_dir": str(APP_DIR),
-                },
-            }
+            cfg_dict = self.config.to_dict()
+        return {
+            "config": cfg_dict,
+            "live": self.engine.get_live_state(),
+            "monitors": [m.to_dict() for m in self.engine.monitors],
+            "system": {
+                "autostart": startup_shortcut_path().exists(),
+                "desktop_shortcut": desktop_shortcut_path().exists(),
+                "app_dir": str(APP_DIR),
+            },
+        }
 
     def request_shutdown(self) -> None:
         if self.is_quitting:
