@@ -121,6 +121,23 @@ class TestLightControlHTTPSecurity(unittest.TestCase):
             self._request("/", headers={"Host": f"evil.example:{self.port}"})
         self.assertEqual(ctx.exception.code, 403)
 
+    def test_headerless_post_rejected(self) -> None:
+        with self.assertRaises(urllib.error.HTTPError) as ctx:
+            self._request(
+                "/api/power/toggle",
+                method="POST",
+                data=b"{}",
+                headers={"Content-Type": "application/json"},
+            )
+        self.assertEqual(ctx.exception.code, 403)
+
+    def test_index_sets_anti_framing_headers(self) -> None:
+        with self._request("/") as resp:
+            self.assertEqual(resp.status, 200)
+            self.assertEqual(resp.headers.get("X-Frame-Options"), "DENY")
+            self.assertEqual(resp.headers.get("X-Content-Type-Options"), "nosniff")
+            self.assertIn("frame-ancestors 'none'", resp.headers.get("Content-Security-Policy", ""))
+
 
 if __name__ == "__main__":
     unittest.main()

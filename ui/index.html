@@ -841,8 +841,14 @@ function renderMonitors() {
   (state.monitors || []).forEach(m => {
     const btn = document.createElement('button');
     btn.className = 'opt-card' + (m.index === curIdx ? ' active' : '');
-    btn.innerHTML = `<div class="oc-title">Monitor ${m.index + 1} ${m.is_primary ? '· Hauptmonitor' : ''}</div>` +
-                    `<div class="oc-desc">${m.width} × ${m.height} px</div>`;
+    const title = document.createElement('div');
+    title.className = 'oc-title';
+    title.textContent = `Monitor ${m.index + 1}${m.is_primary ? ' · Hauptmonitor' : ''}`;
+    const desc = document.createElement('div');
+    desc.className = 'oc-desc';
+    desc.textContent = `${m.width} × ${m.height} px`;
+    btn.appendChild(title);
+    btn.appendChild(desc);
     btn.onclick = () => patchConfig({ monitor_index: m.index, mode: 'ambilight' }, true);
     wrap.appendChild(btn);
   });

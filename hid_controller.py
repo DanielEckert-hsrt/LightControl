@@ -32,8 +32,10 @@ DIGCF_PRESENT = 0x00000002
 DIGCF_DEVICEINTERFACE = 0x00000010
 
 ERROR_IO_PENDING = 997
+ERROR_NOT_FOUND = 1168
 WAIT_OBJECT_0 = 0x00000000
 WAIT_TIMEOUT = 0x00000102
+WAIT_FAILED = 0xFFFFFFFF
 DEFAULT_READ_TIMEOUT_MS = 400
 DEFAULT_WRITE_TIMEOUT_MS = 1000
 
@@ -360,11 +362,13 @@ class RobobloqController:
             return ok, transferred.value, err
 
         # Timed out or wait failed: cancel IRP and wait until kernel releases our buffers.
-        if _kernel32.CancelIoEx(ctypes.c_void_p(handle), ctypes.byref(ov)):
+        wait_err = ctypes.get_last_error() if wait == WAIT_FAILED else WAIT_TIMEOUT
+        cancelled = bool(_kernel32.CancelIoEx(ctypes.c_void_p(handle), ctypes.byref(ov)))
+        if cancelled or ctypes.get_last_error() == ERROR_NOT_FOUND:
             _kernel32.GetOverlappedResult(
                 ctypes.c_void_p(handle), ctypes.byref(ov), ctypes.byref(transferred), True
             )
-        return False, 0, WAIT_TIMEOUT
+        return False, 0, wait_err
 
     def _send_raw_frame(
         self, frame: bytes, timeout_ms: int = DEFAULT_WRITE_TIMEOUT_MS

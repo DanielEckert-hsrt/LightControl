@@ -1,17 +1,22 @@
 # Local runtime state & caches
 settings.json
 settings.tmp
+*.tmp
 .webview_cache/
 .edge_app_profile/
 
-# Python bytecode & virtualenvs
+# Python bytecode, virtualenvs & build outputs
 __pycache__/
 *.py[cod]
 *$py.class
 .venv/
 venv/
+dist/
+build/
 
-# Windows shortcuts & logs
+# IDE & Windows shortcuts / logs
+.vscode/
+.idea/
 *.lnk
 *.log
 Thumbs.db

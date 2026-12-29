@@ -160,8 +160,15 @@ class AppConfig:
         self.save()
         return True
 
+    @staticmethod
+    def _sanitize_profile_name(name: str) -> str:
+        clean = "".join(ch for ch in name if ch.isprintable()).strip()
+        if not clean or len(clean) > 64:
+            return ""
+        return clean
+
     def save_as_profile(self, name: str) -> bool:
-        clean = name.strip()
+        clean = self._sanitize_profile_name(name)
         if not clean:
             return False
         self.profiles[clean] = self.snapshot_profile_data()
@@ -179,7 +186,7 @@ class AppConfig:
         return True
 
     def rename_profile(self, old_name: str, new_name: str) -> bool:
-        clean = new_name.strip()
+        clean = self._sanitize_profile_name(new_name)
         if not clean or old_name not in self.profiles or clean in self.profiles:
             return False
         new_dict: Dict[str, Dict[str, Any]] = {}

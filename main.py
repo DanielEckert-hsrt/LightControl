@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import ctypes
 import ctypes.wintypes as wt
+import functools
 import json
 import os
 import shutil
@@ -94,6 +95,7 @@ def bring_native_window_front() -> None:
         _user32.SetForegroundWindow(hwnd)
 
 
+@functools.lru_cache(maxsize=1)
 def desktop_shortcut_path() -> Path:
     try:
         out = subprocess.check_output(
@@ -293,6 +295,9 @@ class LightControlService:
                 fetch_site = (self.headers.get("Sec-Fetch-Site") or "").strip().lower()
                 if fetch_site and fetch_site not in ("same-origin", "none"):
                     return False
+                # Require at least one explicit same-origin signal on mutations
+                if not (origin or referer or fetch_site == "same-origin"):
+                    return False
                 return True
 
             def _send_json(self, payload: Any, status: int = 200) -> None:
@@ -323,6 +328,9 @@ class LightControlService:
                     self.send_header("Content-Type", "text/html; charset=utf-8")
                     self.send_header("Content-Length", str(len(html)))
                     self.send_header("Cache-Control", "no-store")
+                    self.send_header("X-Frame-Options", "DENY")
+                    self.send_header("X-Content-Type-Options", "nosniff")
+                    self.send_header("Content-Security-Policy", "frame-ancestors 'none'")
                     self.end_headers()
                     self.wfile.write(html)
                 elif path == "/icon.png" or path == "/favicon.ico":
@@ -477,11 +485,14 @@ def notify_existing_instance(open_ui: bool = True) -> bool:
     """If LightControl is already running on localhost, bring its native window to front."""
     try:
         endpoint = "/api/open_ui" if open_ui else "/api/live"
+        headers = {"Content-Type": "application/json"}
+        if open_ui:
+            headers["Origin"] = f"http://{HOST}:{PORT}"
         req = urllib.request.Request(
             f"http://{HOST}:{PORT}{endpoint}",
             data=b"{}" if open_ui else None,
             method="POST" if open_ui else "GET",
-            headers={"Content-Type": "application/json"},
+            headers=headers,
         )
         with urllib.request.urlopen(req, timeout=0.6) as resp:
             return resp.status == 200
