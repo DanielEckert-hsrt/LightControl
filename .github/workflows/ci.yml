@@ -37,16 +37,11 @@ jobs:
           assert remap_color(10, 20, 30, 'BGR') == (30, 20, 10)
           assert remap_color(10, 20, 30, 'GRB') == (20, 10, 30)
 
-          # Profile persistence & operations check
+          # Profile defaults and icon generation (persistence is covered by test_profiles)
           with tempfile.TemporaryDirectory() as td:
               p = Path(td) / 'settings.json'
               cfg = AppConfig.load(p)
               assert len(cfg.profiles) >= 5
-              assert cfg.save_as_profile('CI-Test')
-              assert cfg.rename_profile('CI-Test', 'CI-Renamed')
-              assert cfg.apply_profile('Ambilight Gaming')
-              assert cfg.mode == 'ambilight'
-              assert cfg.delete_profile('CI-Renamed')
               assert cfg.auto_off_on_shutdown is True
               assert cfg.auto_off_on_exit is False
               ico, png = generate_icon_files(Path(td) / 't.ico', Path(td) / 't.png')
@@ -127,5 +122,5 @@ jobs:
               lc_main.PORT = old_port
           print('All LightControl checks passed!')
           "
-      - name: Security regression test suite
+      - name: Regression tests
         run: python -m unittest discover -s tests -v
