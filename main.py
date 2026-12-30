@@ -24,7 +24,7 @@ from typing import Any, Optional
 
 import webview
 
-from config import AppConfig, PROFILE_KEYS
+from config import APP_DIR, AppConfig, PROFILE_KEYS
 from effects_engine import LightingEngine, kelvin_to_rgb
 from icon_gen import generate_icon_files
 from tray_icon import SystemTrayController
@@ -34,9 +34,9 @@ PORT = 47821
 MAX_JSON_BODY_BYTES = 64 * 1024
 APP_TITLE = "LightControl – Monitor LED"
 APP_USER_MODEL_ID = "LightControl.MonitorLED.DesktopApp"
-APP_DIR = Path(__file__).resolve().parent
-UI_DIR = APP_DIR / "ui"
-ICO_PATH = APP_DIR / "lightcontrol.ico"
+RESOURCE_DIR = Path(__file__).resolve().parent
+UI_DIR = RESOURCE_DIR / "ui"
+ICO_PATH = RESOURCE_DIR / "lightcontrol.ico"
 PNG_ICON_PATH = UI_DIR / "icon.png"
 
 _user32 = ctypes.windll.user32
@@ -119,11 +119,13 @@ def create_windows_shortcut(lnk_path: Path, args: str = "") -> None:
     if not ICO_PATH.exists():
         UI_DIR.mkdir(parents=True, exist_ok=True)
         generate_icon_files(ICO_PATH, PNG_ICON_PATH)
-    pythonw = Path(sys.executable).with_name("pythonw.exe")
-    if not pythonw.exists():
-        pythonw = Path(sys.executable)
-    target_py = APP_DIR / "main.py"
-    arg_str = f'"{target_py}"' + (f" {args}" if args else "")
+    target = Path(sys.executable)
+    arg_str = args
+    if not getattr(sys, "frozen", False):
+        pythonw = target.with_name("pythonw.exe")
+        if pythonw.exists():
+            target = pythonw
+        arg_str = f'"{APP_DIR / "main.py"}"' + (f" {args}" if args else "")
 
     def esc(s: str) -> str:
         return s.replace("'", "''")
@@ -131,7 +133,7 @@ def create_windows_shortcut(lnk_path: Path, args: str = "") -> None:
     ps = (
         "$ws = New-Object -ComObject WScript.Shell; "
         f"$s = $ws.CreateShortcut('{esc(str(lnk_path))}'); "
-        f"$s.TargetPath = '{esc(str(pythonw))}'; "
+        f"$s.TargetPath = '{esc(str(target))}'; "
         f"$s.Arguments = '{esc(arg_str)}'; "
         f"$s.WorkingDirectory = '{esc(str(APP_DIR))}'; "
         f"$s.IconLocation = '{esc(str(ICO_PATH))},0'; "
@@ -204,7 +206,7 @@ class LightControlService:
     def apply_profile(self, name: str) -> bool:
         with self._lock:
             ok = self.config.apply_profile(name)
-            if ok:
+            if ok or self.config.save_failed:
                 self.engine.invalidate_cache()
             return ok
 
@@ -352,6 +354,7 @@ class LightControlService:
                             "mode": svc.config.mode,
                             "active_profile": svc.config.active_profile,
                             "profile_dirty": svc.config.is_profile_dirty(),
+                            "save_failed": svc.config.save_failed,
                         }
                     )
                 else:
@@ -372,10 +375,10 @@ class LightControlService:
 
                 if path == "/api/config":
                     cfg = svc.update_config(body)
-                    self._send_json({"ok": True, "config": cfg})
+                    self._send_json({"ok": not cfg["save_failed"], "config": cfg})
                 elif path == "/api/power/toggle":
                     cfg = svc.toggle_power()
-                    self._send_json({"ok": True, "config": cfg})
+                    self._send_json({"ok": not cfg["save_failed"], "config": cfg})
                 elif path == "/api/profiles/apply":
                     name = str(body.get("name", ""))
                     ok = svc.apply_profile(name)

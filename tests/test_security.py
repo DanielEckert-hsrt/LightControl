@@ -24,12 +24,9 @@ class TestLightControlHTTPSecurity(unittest.TestCase):
     def setUp(self) -> None:
         self._tmpdir = tempfile.TemporaryDirectory()
         self._cfg_path = Path(self._tmpdir.name) / "settings.json"
-        self._orig_cfg_path = lc_main.AppConfig.save
-        cfg_path = self._cfg_path
 
         svc = object.__new__(lc_main.LightControlService)
-        svc.config = AppConfig()
-        svc.config.save = lambda path=cfg_path: AppConfig.save(svc.config, path)  # type: ignore[method-assign]
+        svc.config = AppConfig.load(self._cfg_path)
         svc.engine = _DummyEngine()  # type: ignore[assignment]
         svc._lock = threading.RLock()
 

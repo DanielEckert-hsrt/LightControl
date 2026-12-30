@@ -28,7 +28,7 @@ Viele günstige Monitor-Ambilight-Streifen (z. B. Robobloq / SyncLight / QuikLig
   - 4 Modi (*Spektrum-Welle*, *Regenbogen-Beat*, *Symmetrisches VU-Meter*, *Warm-Beat*) inkl. Live-Equalizer
 - **Profile & automatisches Speichern**
   - Beliebig viele benannte Profile anlegen, umbenennen, aktualisieren, löschen und per 1 Klick (oder Tray-Rechtsklick) wechseln
-  - Jede Änderung wird automatisch lokal in `settings.json` gespeichert
+  - Änderungen werden lokal in `settings.json` gespeichert. Bei Schreibfehlern bleiben sie in der Sitzung aktiv. Über **Erneut speichern** kannst du den aktuellen Stand sichern.
 - **Native Windows-Integration**
   - Eigenständiges Windows-App-Fenster (`pywebview` / WebView2, kein Browserfenster) mit dunkler Titelleiste und eigenem Icon
   - Windows-Infobereich (System Tray) mit Profil-Schnellauswahl
@@ -52,26 +52,41 @@ Viele günstige Monitor-Ambilight-Streifen (z. B. Robobloq / SyncLight / QuikLig
 
 ## Installation & Start (Windows 10 / 11)
 
-### Voraussetzungen
-- **Windows 10 oder 11** (mit vorinstallierter Microsoft WebView2 Runtime)
-- **Python 3.10+**
+Beide Varianten benötigen Windows 10 oder 11 mit Microsoft WebView2 Runtime.
 
-### Einrichtung
+### Portable ZIP ohne Python-Installation
+
+1. `LightControl-portable.zip` vollständig in einen beschreibbaren Ordner entpacken.
+2. Den Ordner `_internal` neben `LightControl.exe` belassen und die EXE doppelklicken.
+3. Für ein Update die laufende App im Tray vollständig beenden. Die bisherige `settings.json` vor dem ersten Start neben die neue EXE kopieren. Nach einem Ordnerwechsel Desktop-Verknüpfung und Autostart neu einrichten.
+
+### Aus dem Quellcode mit Python 3.10+
 ```powershell
 git clone https://github.com/DanielEckert-hsrt/LightControl.git
 cd LightControl
-pip install -r requirements.txt
+python -m pip install -r requirements.txt
+python main.py
 ```
 
-### Starten
-- Per Doppelklick auf **`Start_LightControl.vbs`** (startet ohne Konsolenfenster) oder:
-  ```powershell
-  pythonw.exe main.py
-  ```
+Alternativ startet **`Start_LightControl.vbs`** ohne Konsolenfenster, wenn `pythonw.exe` im Suchpfad zur gleichen Python-Installation gehört.
+
+### Erste Schritte
 - Optional direkt im Tab **Setup & Sicherheit**:
   1. **Kalibrier-Test starten** (Links = Rot, Oben = Grün, Rechts = Blau, LED #1 = blinkend Weiß) und ggf. USB-Startecke (`Unten Links` / `Unten Rechts`) sowie LED-Aufteilung (Links / Oben / Rechts) anpassen.
   2. **Auto-URL-Tastatur im Controller deaktivieren** anklicken.
   3. **Desktop-Symbol erstellen** und bei Bedarf **Autostart** aktivieren.
+
+### Portable ZIP selbst bauen
+
+Im Projektordner unter Windows mit Python 3.12 ausführen. PyInstaller wird nur zum Bauen benötigt.
+
+```powershell
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt pyinstaller==6.22.3
+.\.venv\Scripts\python.exe build_portable.py
+```
+
+Die Datei `dist/LightControl-portable.zip` enthält die App und ihre Laufzeitumgebung. Einstellungen und WebView-Cache sind nicht enthalten.
 
 ---
 

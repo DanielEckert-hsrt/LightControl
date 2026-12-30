@@ -4,11 +4,13 @@ from __future__ import annotations
 
 import copy
 import json
+import sys
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Any, Dict, List
 
-CONFIG_PATH = Path(__file__).resolve().parent / "settings.json"
+APP_DIR = Path(sys.executable if getattr(sys, "frozen", False) else __file__).resolve().parent
+CONFIG_PATH = APP_DIR / "settings.json"
 
 # Keys that belong to a switchable lighting profile (everything else is global hardware setup)
 PROFILE_KEYS = (
@@ -90,6 +92,10 @@ def default_profiles() -> Dict[str, Dict[str, Any]]:
 
 @dataclass
 class AppConfig:
+    # Runtime state only. Keep these out of the dataclass fields and settings.json.
+    _path = CONFIG_PATH
+    save_failed = False
+
     # General / Global setup
     power_on: bool = True
     mode: str = "warm_white"  # warm_white | rainbow | ambilight | music | calibrate
@@ -157,8 +163,7 @@ class AppConfig:
                 setattr(self, k, copy.deepcopy(v))
         self.active_profile = name
         self.power_on = True
-        self.save()
-        return True
+        return self.save()
 
     @staticmethod
     def _sanitize_profile_name(name: str) -> str:
@@ -173,8 +178,7 @@ class AppConfig:
             return False
         self.profiles[clean] = self.snapshot_profile_data()
         self.active_profile = clean
-        self.save()
-        return True
+        return self.save()
 
     def delete_profile(self, name: str) -> bool:
         if name not in self.profiles or len(self.profiles) <= 1:
@@ -182,8 +186,7 @@ class AppConfig:
         del self.profiles[name]
         if self.active_profile == name:
             self.active_profile = next(iter(self.profiles.keys()))
-        self.save()
-        return True
+        return self.save()
 
     def rename_profile(self, old_name: str, new_name: str) -> bool:
         clean = self._sanitize_profile_name(new_name)
@@ -195,8 +198,7 @@ class AppConfig:
         self.profiles = new_dict
         if self.active_profile == old_name:
             self.active_profile = clean
-        self.save()
-        return True
+        return self.save()
 
     def is_profile_dirty(self) -> bool:
         if not self.active_profile or self.active_profile not in self.profiles:
@@ -213,21 +215,27 @@ class AppConfig:
     def to_dict(self) -> Dict[str, Any]:
         d = asdict(self)
         d["profile_dirty"] = self.is_profile_dirty()
+        d["save_failed"] = self.save_failed
         return d
 
-    def save(self, path: Path = CONFIG_PATH) -> None:
+    def save(self, path: Path | None = None) -> bool:
+        path = self._path if path is None else path
         try:
             tmp = path.with_suffix(".tmp")
             tmp.write_text(json.dumps(asdict(self), indent=2, ensure_ascii=False), encoding="utf-8")
             tmp.replace(path)
         except OSError:
-            pass
+            self.save_failed = True
+            return False
+        self.save_failed = False
+        return True
 
     @classmethod
     def load(cls, path: Path = CONFIG_PATH) -> "AppConfig":
         if not path.exists():
             cfg = cls()
-            cfg.save(path)
+            cfg._path = path
+            cfg.save()
             return cfg
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
@@ -236,6 +244,7 @@ class AppConfig:
             cfg = cls(**filtered)
             if not cfg.profiles:
                 cfg.profiles = default_profiles()
-            return cfg
         except Exception:
-            return cls()
+            cfg = cls()
+        cfg._path = path
+        return cfg

@@ -11,7 +11,8 @@ Standalone local Windows desktop app to control **Robobloq / QuikLight / DX Ligh
 - **Ambilight (`screen_capture.py`):** Pure Win32 GDI `CreateDCW("DISPLAY")` + `HALFTONE` downscaling (`64×36`), overlapping area sampling, 1D spatial smoothing, soft-knee black suppression, luminance-gated saturation, and RGB-LED white-balance (`R=1.00, G=0.68, B=0.35`).
 - **Audio (`audio_capture.py`):** Pure Win32 WASAPI Loopback (`ole32` COM `IAudioClient` + `IAudioCaptureClient`) with 3-band Bass/Mid/Treble + beat detection and auto-gain control.
 - **Tray, Lock & Shutdown (`tray_icon.py`):** Pure Win32 `Shell_NotifyIconW` with dynamic profile switching, `WTSRegisterSessionNotification` (`Win+L` auto-off/on), and synchronous Windows shutdown/sleep handling (`WM_QUERYENDSESSION`, `WM_ENDSESSION`, `WM_POWERBROADCAST` with early `SetProcessShutdownParameters(0x3FF, 0)`). By default, LEDs turn off on PC shutdown/sleep (`auto_off_on_shutdown=True`) and stay on when closing the app normally (`auto_off_on_exit=False`).
-- **Config (`config.py`):** Local JSON persistence (`settings.json`, gitignored) with named profiles.
+- **Config (`config.py`):** Local JSON persistence with named profiles. Saves use the loaded file path. On write failure, the UI shows unsaved session changes and offers a retry.
+- **Windows ZIP (`build_portable.py`):** PyInstaller bundles Python and UI resources in `dist/LightControl-portable.zip`. WebView2 Runtime is required. Settings and WebView cache live next to the executable. Shortcuts launch the EXE directly.
 - **Icons (`icon_gen.py`):** Pure-Python multi-resolution `.ico` + `.png` generator (`zlib`/`struct`, no Pillow).
 
 ## Key Constraints & Invariants

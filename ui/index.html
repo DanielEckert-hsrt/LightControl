@@ -140,6 +140,10 @@
   }
 
   /* PROFILES BAR */
+  #saveWarning {
+    position: sticky; top: 0; z-index: 5; padding: 10px 14px;
+    background: #422817; color: #ffe2b2; border-radius: var(--radius);
+  }
   .profiles-card {
     background: var(--panel);
     border: 1px solid var(--border);
@@ -420,6 +424,10 @@
 
   <!-- MAIN AREA -->
   <main class="main">
+    <div id="saveWarning" role="alert" hidden>
+      Änderungen sind nur in dieser Sitzung aktiv. Bitte Schreibrechte und freien Speicherplatz prüfen.
+      <button class="btn sm" onclick="patchConfig({}, true)">Erneut speichern</button>
+    </div>
     <!-- PROFILES -->
     <section class="profiles-card">
       <div class="profiles-hdr">
@@ -767,7 +775,13 @@ async function api(url, method='GET', body=null) {
   const opts = { method, headers: { 'Content-Type': 'application/json' } };
   if (body !== null) opts.body = JSON.stringify(body);
   const res = await fetch(url, opts);
-  return await res.json();
+  const data = await res.json();
+  if (method === 'POST' && data.config?.save_failed) {
+    state.config = data.config;
+    renderConfigUI();
+    showToast('Einstellungen konnten nicht gespeichert werden.');
+  }
+  return data;
 }
 
 function patchConfig(obj, immediate=false) {
@@ -777,7 +791,6 @@ function patchConfig(obj, immediate=false) {
   const flush = async () => {
     const payload = { ...pendingPatch };
     pendingPatch = {};
-    if (Object.keys(payload).length === 0) return;
     const res = await api('/api/config', 'POST', payload);
     if (res.config) {
       state.config = res.config;
@@ -857,6 +870,7 @@ function renderMonitors() {
 function renderConfigUI() {
   if (!state) return;
   const c = state.config;
+  document.getElementById('saveWarning').hidden = !c.save_failed;
 
   // Power & brightness
   const pb = document.getElementById('powerBtn');
@@ -986,13 +1000,13 @@ function startCalibrate() {
 
 async function applyProfile(name) {
   const res = await api('/api/profiles/apply', 'POST', { name });
-  if (res.ok) {
+  if (res.ok || res.config?.save_failed) {
     state.config = res.config;
     if (['warm_white','rainbow','ambilight','music'].includes(state.config.mode)) {
       selectTab(state.config.mode, false);
     }
     renderConfigUI();
-    showToast(`Profil „${name}“ geladen`);
+    if (res.ok) showToast(`Profil „${name}“ geladen`);
   }
 }
 
@@ -1222,7 +1236,7 @@ async function pollLive() {
     }
 
     if (state) {
-      if (data.power_on !== state.config.power_on || data.mode !== state.config.mode || data.active_profile !== state.config.active_profile || data.profile_dirty !== state.config.profile_dirty) {
+      if (data.save_failed !== state.config.save_failed || data.power_on !== state.config.power_on || data.mode !== state.config.mode || data.active_profile !== state.config.active_profile || data.profile_dirty !== state.config.profile_dirty) {
         const full = await api('/api/state');
         state = full;
         if (['warm_white','rainbow','ambilight','music'].includes(state.config.mode) && activeTab !== 'setup') {

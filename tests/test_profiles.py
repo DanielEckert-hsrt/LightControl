@@ -1,0 +1,52 @@
+"""Profile persistence against real files in a private directory."""
+
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from config import AppConfig
+
+
+class TestProfiles(unittest.TestCase):
+    def setUp(self) -> None:
+        directory = tempfile.TemporaryDirectory()
+        self.addCleanup(directory.cleanup)
+        self.path = Path(directory.name) / "settings.json"
+
+    def test_profile_changes_survive_reload(self) -> None:
+        cfg = AppConfig.load(self.path)
+        cfg.brightness = 37
+        self.assertTrue(cfg.save_as_profile("Abendlicht"))
+        cfg = AppConfig.load(self.path)
+        self.assertEqual(cfg.profiles["Abendlicht"]["brightness"], 37)
+        self.assertTrue(cfg.rename_profile("Abendlicht", "Spät"))
+        cfg = AppConfig.load(self.path)
+        self.assertNotIn("Abendlicht", cfg.profiles)
+        self.assertEqual(cfg.active_profile, "Spät")
+        self.assertTrue(cfg.apply_profile("Ambilight Gaming"))
+        cfg = AppConfig.load(self.path)
+        self.assertEqual(cfg.mode, "ambilight")
+        self.assertTrue(cfg.apply_profile("Spät"))
+        cfg = AppConfig.load(self.path)
+        self.assertEqual(cfg.brightness, 37)
+        self.assertTrue(cfg.delete_profile("Spät"))
+        cfg = AppConfig.load(self.path)
+        self.assertNotIn("Spät", cfg.profiles)
+        self.assertIn(cfg.active_profile, cfg.profiles)
+
+    def test_failed_write_preserves_file_and_can_be_retried(self) -> None:
+        cfg = AppConfig.load(self.path)
+        original = self.path.read_bytes()
+        blocked = self.path.with_suffix(".tmp")
+        blocked.mkdir()
+        self.assertFalse(cfg.save_as_profile("Unveröffentlicht"))
+        self.assertTrue(cfg.to_dict()["save_failed"])
+        self.assertEqual(self.path.read_bytes(), original)
+        blocked.rmdir()
+        self.assertTrue(cfg.save())
+        self.assertFalse(cfg.to_dict()["save_failed"])
+        self.assertIn("Unveröffentlicht", AppConfig.load(self.path).profiles)
+        saved = json.loads(self.path.read_text(encoding="utf-8"))
+        self.assertNotIn("save_failed", saved)
+        self.assertNotIn("_path", saved)
