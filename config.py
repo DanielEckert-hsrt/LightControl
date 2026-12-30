@@ -154,9 +154,10 @@ class AppConfig:
         if self.auto_save_profile and self.active_profile and self.active_profile in self.profiles:
             self.profiles[self.active_profile] = self.snapshot_profile_data()
 
-    def apply_profile(self, name: str) -> bool:
+    # Profile operations return None for rejected input, otherwise the write result.
+    def apply_profile(self, name: str) -> bool | None:
         if name not in self.profiles:
-            return False
+            return None
         pdata = self.profiles[name]
         for k, v in pdata.items():
             if k in PROFILE_KEYS and hasattr(self, k):
@@ -172,26 +173,26 @@ class AppConfig:
             return ""
         return clean
 
-    def save_as_profile(self, name: str) -> bool:
+    def save_as_profile(self, name: str) -> bool | None:
         clean = self._sanitize_profile_name(name)
         if not clean:
-            return False
+            return None
         self.profiles[clean] = self.snapshot_profile_data()
         self.active_profile = clean
         return self.save()
 
-    def delete_profile(self, name: str) -> bool:
+    def delete_profile(self, name: str) -> bool | None:
         if name not in self.profiles or len(self.profiles) <= 1:
-            return False
+            return None
         del self.profiles[name]
         if self.active_profile == name:
             self.active_profile = next(iter(self.profiles.keys()))
         return self.save()
 
-    def rename_profile(self, old_name: str, new_name: str) -> bool:
+    def rename_profile(self, old_name: str, new_name: str) -> bool | None:
         clean = self._sanitize_profile_name(new_name)
         if not clean or old_name not in self.profiles or clean in self.profiles:
-            return False
+            return None
         new_dict: Dict[str, Dict[str, Any]] = {}
         for k, v in self.profiles.items():
             new_dict[clean if k == old_name else k] = v

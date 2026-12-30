@@ -203,10 +203,10 @@ class LightControlService:
             self.config.save()
             return self.config.to_dict()
 
-    def apply_profile(self, name: str) -> bool:
+    def apply_profile(self, name: str) -> bool | None:
         with self._lock:
             ok = self.config.apply_profile(name)
-            if ok or self.config.save_failed:
+            if ok is not None:
                 self.engine.invalidate_cache()
             return ok
 
@@ -311,6 +311,9 @@ class LightControlService:
                 self.end_headers()
                 self.wfile.write(raw)
 
+            def _send_profile_result(self, saved: bool | None) -> None:
+                self._send_json({"ok": saved is True, "rejected": saved is None, "config": svc.config.to_dict()})
+
             def _read_json(self) -> dict:
                 n = int(self.headers.get("Content-Length", "0"))
                 if n <= 0:
@@ -382,23 +385,23 @@ class LightControlService:
                 elif path == "/api/profiles/apply":
                     name = str(body.get("name", ""))
                     ok = svc.apply_profile(name)
-                    self._send_json({"ok": ok, "config": svc.config.to_dict()})
+                    self._send_profile_result(ok)
                 elif path == "/api/profiles/save":
                     name = str(body.get("name", "")).strip() or svc.config.active_profile
                     with svc._lock:
                         ok = svc.config.save_as_profile(name)
-                    self._send_json({"ok": ok, "config": svc.config.to_dict()})
+                    self._send_profile_result(ok)
                 elif path == "/api/profiles/rename":
                     old_n = str(body.get("old_name", ""))
                     new_n = str(body.get("new_name", ""))
                     with svc._lock:
                         ok = svc.config.rename_profile(old_n, new_n)
-                    self._send_json({"ok": ok, "config": svc.config.to_dict()})
+                    self._send_profile_result(ok)
                 elif path == "/api/profiles/delete":
                     name = str(body.get("name", ""))
                     with svc._lock:
                         ok = svc.config.delete_profile(name)
-                    self._send_json({"ok": ok, "config": svc.config.to_dict()})
+                    self._send_profile_result(ok)
                 elif path == "/api/security/disable_url":
                     ok = svc.engine.disable_url_keyboard()
                     self._send_json({"ok": ok, "config": svc.config.to_dict()})

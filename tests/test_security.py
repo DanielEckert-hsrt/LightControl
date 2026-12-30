@@ -69,6 +69,30 @@ class TestLightControlHTTPSecurity(unittest.TestCase):
             payload = json.loads(resp.read().decode("utf-8"))
             self.assertTrue(payload["ok"])
 
+    def test_profile_write_failure_rejection_and_retry(self) -> None:
+        def post(path: str, body: dict) -> dict:
+            headers = {"Content-Type": "application/json", "Origin": f"http://127.0.0.1:{self.port}"}
+            with self._request(path, "POST", json.dumps(body).encode(), headers) as response:
+                return json.load(response)
+
+        blocked = self._cfg_path.with_suffix(".tmp")
+        blocked.mkdir()
+        failed = post("/api/profiles/save", {"name": "Kino"})
+        self.assertFalse(failed["ok"])
+        self.assertFalse(failed["rejected"])
+        self.assertTrue(failed["config"]["save_failed"])
+        self.assertNotIn("Kino", AppConfig.load(self._cfg_path).profiles)
+
+        rejected = post("/api/profiles/rename", {"old_name": "Kino", "new_name": "Ambilight Gaming"})
+        self.assertFalse(rejected["ok"])
+        self.assertTrue(rejected["rejected"])
+        self.assertTrue(rejected["config"]["save_failed"])
+        blocked.rmdir()
+        retry = post("/api/config", {})
+        self.assertTrue(retry["ok"])
+        self.assertFalse(retry["config"]["save_failed"])
+        self.assertIn("Kino", AppConfig.load(self._cfg_path).profiles)
+
     def test_oversized_json_body_returns_413(self) -> None:
         oversized = b'{"x":"' + (b"A" * (lc_main.MAX_JSON_BODY_BYTES + 1024)) + b'"}'
         with self.assertRaises(urllib.error.HTTPError) as ctx:
