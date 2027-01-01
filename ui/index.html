@@ -212,6 +212,8 @@
   #syncDevices { font-size:12px; color:var(--muted); line-height:1.75; }
   #syncDevices strong { color:var(--text); font-weight:600; }
   #syncDot { margin-left:auto; }
+  .sync-power { display:flex; align-items:center; gap:9px; font-size:13px; color:var(--muted); }
+  #syncState { color:var(--text); }
   #panel-sync .switch:focus-within { outline:2px solid var(--accent); border-radius:20px; }
   #panel-sync .switch:has(:disabled) { opacity:.45; cursor:default; }
   .panel-title { font-size: 15px; font-weight: 700; display: flex; align-items: center; justify-content: space-between; }
@@ -404,7 +406,7 @@
     </button>
     <button class="nav-btn" data-tab="rainbow" onclick="selectTab('rainbow', true)">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 17a10 10 0 0 0-20 0"/><path d="M6 17a6 6 0 0 1 12 0"/><path d="M10 17a2 2 0 0 1 4 0"/></svg>
-      Regenbogen Kreis
+      Regenbogen
     </button>
     <button class="nav-btn" data-tab="ambilight" onclick="selectTab('ambilight', true)">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></svg>
@@ -653,19 +655,22 @@
 
     <section id="panel-sync" class="panel">
       <div class="panel-title">Geräte-Sync
-        <label class="switch"><input id="syncEnabled" type="checkbox" aria-label="Geräte-Sync einschalten" onchange="patchConfig({sync_enabled:this.checked},true)" /><span class="knob"></span></label>
+        <div class="sync-power">
+          <span id="syncState" aria-live="polite">Aus</span>
+          <label class="switch"><input id="syncEnabled" type="checkbox" aria-label="Geräte-Sync" onchange="patchConfig({sync_enabled:this.checked},true)" /><span class="knob"></span></label>
+        </div>
       </div>
-      <div class="panel-sub">Ein gemeinsamer Farbwechsel für PC und Zubehör. Das Corsair-Headset bleibt außen vor.</div>
+      <div class="panel-sub">Ein Klick auf einen Effekt startet ihn für Lüfter, RAM, Tastatur, Maus und Mauspad.</div>
       <div id="syncSwatch"></div>
       <div id="syncDevices" class="grid-2">
         <div><strong>Corsair iCUE</strong> · Lüfter und RAM<br><span id="syncCorsair">Aus</span></div>
         <div><strong>Logitech G HUB</strong> · Alle RGB-Geräte<br><span id="syncLogitech">Aus</span></div>
       </div>
       <div class="option-cards">
-        <button id="syncRainbow" class="opt-card" onclick="patchConfig({sync_music:false},true)">
+        <button id="syncRainbow" class="opt-card" onclick="patchConfig({sync_enabled:true,sync_music:false},true)">
           <div class="oc-title">Regenbogen</div><div class="oc-desc">Gleichmäßiger Farbwechsel</div>
         </button>
-        <button id="syncBeat" class="opt-card" onclick="patchConfig({sync_music:true},true)">
+        <button id="syncBeat" class="opt-card" onclick="patchConfig({sync_enabled:true,sync_music:true},true)">
           <div class="oc-title">Regenbogen mit Musik</div><div class="oc-desc">Helligkeit folgt dem PC-Ton</div>
         </button>
       </div>
@@ -935,14 +940,19 @@ function renderConfigUI() {
   document.getElementById('brightness').value = brightness;
   document.getElementById('brightnessVal').textContent = brightness + '%';
   document.getElementById('syncEnabled').checked = c.sync_enabled;
+  document.getElementById('syncState').textContent = c.sync_enabled ? 'Ein' : 'Aus';
   document.getElementById('syncMonitor').checked = c.sync_monitor;
   document.getElementById('syncMonitor').disabled = !c.sync_enabled;
   document.getElementById('syncHint').textContent = c.sync_monitor
     ? 'Nur für diese Sitzung. Ausschalten stellt dein Monitorprofil wieder her.'
     : 'Dein Monitorprofil bleibt unabhängig. Mitschalten ist optional.';
-  document.getElementById('syncMusicSettings').hidden = !c.sync_music;
-  document.getElementById('syncBeat').classList.toggle('active', c.sync_music);
-  document.getElementById('syncRainbow').classList.toggle('active', !c.sync_music);
+  document.getElementById('syncMusicSettings').hidden = !c.sync_enabled || !c.sync_music;
+  for (const [id, music] of [['syncRainbow',false],['syncBeat',true]]) {
+    const button = document.getElementById(id);
+    const active = c.sync_enabled && c.sync_music === music;
+    button.classList.toggle('active', active);
+    button.setAttribute('aria-pressed', String(active));
+  }
   for (const [id, value, unit] of [['syncPeriod',c.sync_period,' s'],['syncBrightness',c.sync_brightness,'%'],['syncSensitivity',c.sync_sensitivity,'×']]) {
     document.getElementById(id).value = value;
     document.getElementById(id+'Val').textContent = value + unit;
