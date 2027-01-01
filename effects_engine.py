@@ -11,6 +11,7 @@ from typing import Callable, List, Optional, Tuple
 from audio_capture import AudioLevels, WasapiLoopbackAnalyzer
 from config import AppConfig
 from hid_controller import DeviceInfo, RobobloqController
+from pc_sync import DeviceSync
 from screen_capture import MonitorInfo, ScreenSampler, list_monitors
 
 
@@ -41,6 +42,8 @@ class LightingEngine:
         self.config = config
         self.controller = RobobloqController()
         self.audio = WasapiLoopbackAnalyzer()
+        self.sync = DeviceSync(config, self.audio)
+        self._before_sync = None
         self.monitors: List[MonitorInfo] = list_monitors()
 
         self._lock = threading.RLock()
@@ -65,6 +68,7 @@ class LightingEngine:
         if self._running:
             return
         self._running = True
+        self.sync.start()
         self._thread = threading.Thread(
             target=self._loop, name="LightingEngine", daemon=True
         )
@@ -87,7 +91,14 @@ class LightingEngine:
                 self.controller.turn_off(self.config.led_count)
             except Exception:
                 pass
+        elif self._before_sync is not None and self.controller.is_connected and not self._was_off:
+            try:
+                self.controller.set_brightness(max(1, self.config.brightness))
+                self.controller.set_leds(self._before_sync, self.config.color_order)
+            except ConnectionError:
+                pass
         self.controller.disconnect()
+        self.sync.stop()
 
     def refresh_monitors(self) -> List[MonitorInfo]:
         self.monitors = list_monitors()
@@ -101,9 +112,9 @@ class LightingEngine:
     def handle_system_shutdown(self) -> None:
         """Synchronously turn LEDs off when Windows shuts down, restarts, or logs off."""
         with self._lock:
+            self._system_shutting_down = True
             if not self.config.auto_off_on_shutdown:
                 return
-            self._system_shutting_down = True
             self._was_off = True
             self._last_static_sent = None
             self._preview_colors = [(0, 0, 0)] * self.config.led_count
@@ -180,6 +191,7 @@ class LightingEngine:
                 else None
             ),
             "leds_cw": self.get_preview_colors_cw(),
+            "sync": {**self.sync.status, "rgb": self.sync.color, "monitor": self._before_sync is not None},
             "screen_b64": self.get_screen_preview_b64(),
             "screen_w": 64,
             "screen_h": 36,
@@ -394,7 +406,11 @@ class LightingEngine:
                 and not (self._session_locked and cfg.auto_off_on_lock)
             )
 
-            if effective_on and cfg.mode == "music":
+            self.sync.active = cfg.sync_enabled and not (
+                self._system_suspended or self._system_shutting_down or self._session_locked
+            )
+            override = self.sync.active and cfg.sync_monitor and effective_on
+            if (effective_on and not override and cfg.mode == "music") or (self.sync.active and cfg.sync_music):
                 self.audio.start()
             else:
                 if self.audio._running:
@@ -413,6 +429,11 @@ class LightingEngine:
                     continue
 
             try:
+                if not override and self._before_sync is not None:
+                    self._before_sync = None
+                    self._last_static_sent = None
+                    self._last_brightness_sent = -1
+
                 if not effective_on:
                     if not self._was_off:
                         self.controller.turn_off(cfg.led_count)
@@ -425,13 +446,24 @@ class LightingEngine:
 
                 self._was_off = False
 
-                if cfg.brightness != self._last_brightness_sent:
-                    self.controller.set_brightness(cfg.brightness)
-                    self._last_brightness_sent = cfg.brightness
+                rgb = self.sync.color if override else None
+                # The shared color already contains the PC brightness.
+                brightness = 100 if rgb is not None else max(1, cfg.brightness)
+                if brightness != self._last_brightness_sent:
+                    self.controller.set_brightness(brightness)
+                    self._last_brightness_sent = brightness
                     time.sleep(0.005)
 
                 mode = cfg.mode
-                if mode == "warm_white":
+                if rgb is not None:
+                    if self._before_sync is None:
+                        self._before_sync = self._preview_colors
+                    cols = [rgb] * cfg.led_count
+                    self.controller.set_leds(cols, cfg.color_order)
+                    with self._lock:
+                        self._preview_colors = cols
+                    time.sleep(0.03)
+                elif mode == "warm_white":
                     key = (
                         cfg.static_r,
                         cfg.static_g,

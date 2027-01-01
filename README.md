@@ -26,6 +26,10 @@ Viele günstige Monitor-Ambilight-Streifen (z. B. Robobloq / SyncLight / QuikLig
 - **Musik-Sync (PC-Audio über Windows WASAPI Loopback)**
   - Reagiert direkt auf dein Windows-Audio (Headset oder Lautsprecher) – **kein Mikrofon nötig**
   - 4 Modi (*Spektrum-Welle*, *Regenbogen-Beat*, *Symmetrisches VU-Meter*, *Warm-Beat*) inkl. Live-Equalizer
+- **Geräte-Sync für PC und Zubehör** (optional, anfangs aus)
+  - Unter **PC & Zubehör → Geräte-Sync** wechseln Frontlüfter, RAM, Tastatur, Maus und Mauspad gemeinsam die Farbe. Wähle einen gleichmäßigen Regenbogen oder lass die Helligkeit auf den PC-Ton reagieren. Tempo und Helligkeit sind unabhängig vom Monitorprofil.
+  - Für Lüfter und RAM benötigt LightControl iCUE mit SDK-Freigabe (Lighting Node CORE und Vengeance RGB Pro). Corsair-Headsets bleiben ausgenommen. G HUB steuert alle kompatiblen Logitech-RGB-Geräte gemeinsam, auch ein eventuell angeschlossenes Logitech-RGB-Headset. Dafür muss die Beleuchtungssteuerung durch Apps in G HUB aktiv sein (Windows x64, Standardinstallation).
+  - **Monitorlicht mitschalten** gilt nur für die laufende Sitzung. Ein Wechsel des Monitorprofils oder -modus und das Abschalten des Geräte-Sync beenden die Kopplung. Beim Sperren, im Ruhezustand und beim Beenden gibt die App die PC-Beleuchtung an die Herstellerprogramme zurück.
 - **Profile & automatisches Speichern**
   - Beliebig viele benannte Profile anlegen, umbenennen, aktualisieren, löschen und per 1 Klick (oder Tray-Rechtsklick) wechseln
   - Änderungen werden lokal in `settings.json` gespeichert. Bei Schreibfehlern bleiben sie in der Sitzung aktiv. Über **Erneut speichern** kannst du den aktuellen Stand sichern.
@@ -92,13 +96,14 @@ Die Datei `dist/LightControl-portable.zip` enthält die App und ihre Laufzeitumg
 
 ## Architektur & Projektstruktur
 
-Alle Hardware-, Grafik-, Audio- und Windows-Integrationen nutzen ausschließlich die Python-Standardbibliothek und native Windows-DLLs über `ctypes`. Einzige externe Abhängigkeit ist `pywebview` für das eigenständige App-Fenster.
+Das App-Fenster nutzt `pywebview`. Die Monitorsteuerung, Bildschirmerfassung und Audioanalyse verwenden native Windows-DLLs über `ctypes`. Für den optionalen Geräte-Sync lädt die App `cuesdk` und die mit G HUB installierte Logitech-LED-Bibliothek.
 
 ```text
 LightControl/
 ├── main.py             # Lokaler Loopback-Server (127.0.0.1:47821), pywebview-Fenster, Single-Instance & Shortcuts
 ├── hid_controller.py   # Nativer Win32-HID-Treiber (1A86:FE07), RB/SC-Frames & optimale <=32-Segment-Kompression
 ├── effects_engine.py   # 30-FPS-Engine (Warmweiß/Kelvin, Kreis-Regenbogen, Ambilight, Musik-Sync, Kalibrierung)
+├── pc_sync.py          # Gemeinsamer Farbwechsel über iCUE und G HUB
 ├── screen_capture.py   # Win32-GDI-HALFTONE-Screen-Capture mit Flächen-Sampling, Blur & LED-Weißabgleich
 ├── audio_capture.py    # Win32-WASAPI-Loopback-Audio-Analyzer (Bass, Mitten, Höhen, Beat)
 ├── tray_icon.py        # Win32-System-Tray-Icon, dynamisches Profil-Menü & Win+L-Sperrerkennung

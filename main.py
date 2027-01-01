@@ -218,13 +218,16 @@ class LightControlService:
                 r, g, b = kelvin_to_rgb(k)
                 patch["static_r"], patch["static_g"], patch["static_b"] = r, g, b
 
-            valid_fields = set(AppConfig.__dataclass_fields__.keys()) - {"profiles"}
+            valid_fields = (set(AppConfig.__dataclass_fields__) - {"profiles"}) | {"sync_monitor"}
             profile_touched = False
             for k, v in patch.items():
                 if k in valid_fields:
                     cur = getattr(cfg, k)
                     try:
-                        if isinstance(cur, bool):
+                        if k in {"sync_monitor", "sync_music", "sync_enabled"}:
+                            if not isinstance(v, bool):
+                                continue
+                        elif isinstance(cur, bool):
                             v = bool(v)
                         elif isinstance(cur, int):
                             v = int(round(float(v)))
@@ -232,16 +235,25 @@ class LightControlService:
                             v = float(v)
                         elif isinstance(cur, str):
                             v = str(v)
-                    except (ValueError, TypeError):
+                    except (ValueError, TypeError, OverflowError):
                         continue
+                    if k == "sync_period":
+                        v = max(3, min(60, v))
+                    elif k == "sync_brightness":
+                        v = max(1, min(100, v))
+                    elif k == "sync_sensitivity":
+                        v = max(0.3, min(4.0, v))
                     setattr(cfg, k, v)
                     if k in PROFILE_KEYS:
                         profile_touched = True
 
+            if not cfg.sync_enabled or "mode" in patch:
+                cfg.sync_monitor = False
             if profile_touched:
                 cfg.sync_active_profile_if_enabled()
 
-            self.engine.invalidate_cache()
+            if any(not key.startswith("sync_") for key in patch):
+                self.engine.invalidate_cache()
             cfg.save()
             return cfg.to_dict()
 
@@ -354,6 +366,7 @@ class LightControlService:
                         {
                             "live": svc.engine.get_live_state(),
                             "power_on": svc.config.power_on,
+                            "sync_monitor": svc.config.sync_monitor,
                             "mode": svc.config.mode,
                             "active_profile": svc.config.active_profile,
                             "profile_dirty": svc.config.is_profile_dirty(),

@@ -207,6 +207,13 @@
     flex-direction: column; gap: 16px;
   }
   .panel.active { display: flex; }
+  .main.sync-view :is(.profiles-card,.hero-card) { display:none; }
+  #syncSwatch { height:10px; border-radius:8px; background:var(--card); transition:background .1s linear; }
+  #syncDevices { font-size:12px; color:var(--muted); line-height:1.75; }
+  #syncDevices strong { color:var(--text); font-weight:600; }
+  #syncDot { margin-left:auto; }
+  #panel-sync .switch:focus-within { outline:2px solid var(--accent); border-radius:20px; }
+  #panel-sync .switch:has(:disabled) { opacity:.45; cursor:default; }
   .panel-title { font-size: 15px; font-weight: 700; display: flex; align-items: center; justify-content: space-between; }
   .panel-sub { font-size: 12.5px; color: var(--muted); margin-top: -10px; }
 
@@ -378,19 +385,19 @@
     </div>
 
     <div class="global-bright">
-      <span>Helligkeit</span>
+      <span>Monitorlicht</span>
       <input id="brightness" type="range" min="1" max="100" value="80" />
       <span id="brightnessVal" class="val">80%</span>
     </div>
 
     <div class="topbar-right">
-      <button id="powerBtn" class="power-btn on" onclick="togglePower()">⏻&nbsp; Eingeschaltet</button>
+      <button id="powerBtn" class="power-btn on" onclick="togglePower()">⏻&nbsp; Monitor an</button>
     </div>
   </header>
 
   <!-- SIDEBAR -->
   <aside class="sidebar">
-    <div class="nav-section">Beleuchtung</div>
+    <div class="nav-section">Monitorlicht</div>
     <button class="nav-btn active" data-tab="warm_white" onclick="selectTab('warm_white', true)">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="5"/><path d="M12 1v2M12 21v2M4.22 4.22l1.42 1.42M18.36 18.36l1.42 1.42M1 12h2M21 12h2M4.22 19.78l1.42-1.42M18.36 5.64l1.42-1.42"/></svg>
       Warmweiß &amp; Farbe
@@ -408,6 +415,11 @@
       Musik-Sync
     </button>
 
+    <div class="nav-section">PC &amp; Zubehör</div>
+    <button class="nav-btn" data-tab="sync" onclick="selectTab('sync', false)">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 11a9 9 0 0 1 16-5l2 3m0-6v6h-6M21 13a9 9 0 0 1-16 5l-2-3m0 6v-6h6"/></svg>
+      Geräte-Sync <span id="syncDot" class="dot"></span>
+    </button>
     <div class="nav-section">System</div>
     <button class="nav-btn" data-tab="setup" onclick="selectTab('setup', false)">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
@@ -639,6 +651,44 @@
       </div>
     </section>
 
+    <section id="panel-sync" class="panel">
+      <div class="panel-title">Geräte-Sync
+        <label class="switch"><input id="syncEnabled" type="checkbox" aria-label="Geräte-Sync einschalten" onchange="patchConfig({sync_enabled:this.checked},true)" /><span class="knob"></span></label>
+      </div>
+      <div class="panel-sub">Ein gemeinsamer Farbwechsel für PC und Zubehör. Das Corsair-Headset bleibt außen vor.</div>
+      <div id="syncSwatch"></div>
+      <div id="syncDevices" class="grid-2">
+        <div><strong>Corsair iCUE</strong> · Lüfter und RAM<br><span id="syncCorsair">Aus</span></div>
+        <div><strong>Logitech G HUB</strong> · Alle RGB-Geräte<br><span id="syncLogitech">Aus</span></div>
+      </div>
+      <div class="option-cards">
+        <button id="syncRainbow" class="opt-card" onclick="patchConfig({sync_music:false},true)">
+          <div class="oc-title">Regenbogen</div><div class="oc-desc">Gleichmäßiger Farbwechsel</div>
+        </button>
+        <button id="syncBeat" class="opt-card" onclick="patchConfig({sync_music:true},true)">
+          <div class="oc-title">Regenbogen mit Musik</div><div class="oc-desc">Helligkeit folgt dem PC-Ton</div>
+        </button>
+      </div>
+      <div class="grid-2">
+        <div class="slider-group">
+          <div class="slider-hdr"><label for="syncBrightness">Gerätehelligkeit</label><span class="sval" id="syncBrightnessVal"></span></div>
+          <input id="syncBrightness" type="range" min="1" max="100" />
+        </div>
+        <div class="slider-group">
+          <div class="slider-hdr"><label for="syncPeriod">Dauer pro Farbkreis</label><span class="sval" id="syncPeriodVal"></span></div>
+          <input id="syncPeriod" type="range" min="3" max="60" />
+        </div>
+      </div>
+      <div id="syncMusicSettings" hidden>
+        <div class="slider-hdr"><label for="syncSensitivity">Musikempfindlichkeit</label><span class="sval" id="syncSensitivityVal"></span></div>
+        <input id="syncSensitivity" type="range" min="0.3" max="4" step="0.05" />
+      </div>
+      <div class="toggle-row">
+        <div><div class="tr-label">Monitorlicht mitschalten</div><div class="tr-sub" id="syncHint"></div></div>
+        <label class="switch"><input id="syncMonitor" type="checkbox" aria-label="Monitorlicht mitschalten" onchange="patchConfig({sync_monitor:this.checked},true)" /><span class="knob"></span></label>
+      </div>
+    </section>
+
     <!-- TAB: SETUP & SECURITY -->
     <section id="panel-setup" class="panel">
       <div class="panel-title">Setup, Kalibrierung &amp; Sicherheit</div>
@@ -804,9 +854,10 @@ function patchConfig(obj, immediate=false) {
 
 function selectTab(tab, activateMode) {
   activeTab = tab;
+  document.querySelector('.main').classList.toggle('sync-view', tab === 'sync');
   document.querySelectorAll('.nav-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tab));
   document.querySelectorAll('.panel').forEach(p => p.classList.toggle('active', p.id === 'panel-' + tab));
-  if (activateMode && state && state.config && state.config.mode !== tab) {
+  if (activateMode && state && state.config && (state.config.mode !== tab || state.config.sync_monitor)) {
     patchConfig({ mode: tab }, true);
   }
 }
@@ -877,13 +928,28 @@ function renderConfigUI() {
   // Power & brightness
   const pb = document.getElementById('powerBtn');
   pb.className = 'power-btn ' + (c.power_on ? 'on' : 'off');
-  pb.innerHTML = c.power_on ? '⏻&nbsp; Eingeschaltet' : '⏻&nbsp; Ausgeschaltet';
+  pb.innerHTML = c.power_on ? '⏻&nbsp; Monitor an' : '⏻&nbsp; Monitor aus';
 
-  document.getElementById('brightness').value = c.brightness;
-  document.getElementById('brightnessVal').textContent = c.brightness + '%';
+  document.getElementById('brightness').disabled = c.sync_monitor;
+  const brightness = c.sync_monitor ? c.sync_brightness : c.brightness;
+  document.getElementById('brightness').value = brightness;
+  document.getElementById('brightnessVal').textContent = brightness + '%';
+  document.getElementById('syncEnabled').checked = c.sync_enabled;
+  document.getElementById('syncMonitor').checked = c.sync_monitor;
+  document.getElementById('syncMonitor').disabled = !c.sync_enabled;
+  document.getElementById('syncHint').textContent = c.sync_monitor
+    ? 'Nur für diese Sitzung. Ausschalten stellt dein Monitorprofil wieder her.'
+    : 'Dein Monitorprofil bleibt unabhängig. Mitschalten ist optional.';
+  document.getElementById('syncMusicSettings').hidden = !c.sync_music;
+  document.getElementById('syncBeat').classList.toggle('active', c.sync_music);
+  document.getElementById('syncRainbow').classList.toggle('active', !c.sync_music);
+  for (const [id, value, unit] of [['syncPeriod',c.sync_period,' s'],['syncBrightness',c.sync_brightness,'%'],['syncSensitivity',c.sync_sensitivity,'×']]) {
+    document.getElementById(id).value = value;
+    document.getElementById(id+'Val').textContent = value + unit;
+  }
 
   // Hero mode description
-  const mi = MODE_INFO[c.mode] || MODE_INFO.warm_white;
+  const mi = c.sync_monitor ? {name:'Geräte-Sync',desc:'Das Monitorlicht folgt gerade dem PC.'} : MODE_INFO[c.mode] || MODE_INFO.warm_white;
   document.getElementById('heroModeName').textContent = mi.name;
   document.getElementById('heroDesc').textContent = mi.desc;
 
@@ -1110,6 +1176,9 @@ function bindRange(id, key, valId, fmt, extraPatch={}) {
 }
 
 bindRange('brightness', 'brightness', 'brightnessVal', v => Math.round(v) + '%');
+bindRange('syncBrightness', 'sync_brightness', 'syncBrightnessVal', v => v + '%');
+bindRange('syncPeriod', 'sync_period', 'syncPeriodVal', v => v + ' s');
+bindRange('syncSensitivity', 'sync_sensitivity', 'syncSensitivityVal', v => v + '×');
 bindRange('kelvin', 'kelvin', 'kelvinVal', v => Math.round(v) + ' K', { mode: 'warm_white' });
 bindRange('staticR', 'static_r', 'rVal', v => Math.round(v), { mode: 'warm_white' });
 bindRange('staticG', 'static_g', 'gVal', v => Math.round(v), { mode: 'warm_white' });
@@ -1227,6 +1296,11 @@ async function pollLive() {
   try {
     const data = await api('/api/live');
     const live = data.live;
+    const color = live.sync.rgb ? 'rgb(' + live.sync.rgb.join(',') + ')' : 'var(--border)';
+    document.getElementById('syncDot').style.background = color;
+    document.getElementById('syncSwatch').style.background = color;
+    document.getElementById('syncCorsair').textContent = live.sync.corsair;
+    document.getElementById('syncLogitech').textContent = live.sync.logitech;
     const dot = document.getElementById('hwDot');
     const st = document.getElementById('hwStatus');
     if (live.connected && live.device) {
@@ -1242,10 +1316,10 @@ async function pollLive() {
     }
 
     if (state) {
-      if (data.save_failed !== state.config.save_failed || data.power_on !== state.config.power_on || data.mode !== state.config.mode || data.active_profile !== state.config.active_profile || data.profile_dirty !== state.config.profile_dirty) {
+      if (data.sync_monitor !== state.config.sync_monitor || data.save_failed !== state.config.save_failed || data.power_on !== state.config.power_on || data.mode !== state.config.mode || data.active_profile !== state.config.active_profile || data.profile_dirty !== state.config.profile_dirty) {
         const full = await api('/api/state');
         state = full;
-        if (['warm_white','rainbow','ambilight','music'].includes(state.config.mode) && activeTab !== 'setup') {
+        if (['warm_white','rainbow','ambilight','music'].includes(state.config.mode) && !['setup','sync'].includes(activeTab)) {
           selectTab(state.config.mode, false);
         }
         renderConfigUI();

@@ -18,6 +18,7 @@ def build() -> None:
                 "--add-data", f"{root / 'lightcontrol.ico'}:.",
                 "--add-data", f"{root / 'ui/index.html'}:ui",
                 "--add-data", f"{root / 'ui/icon.png'}:ui",
+                "--collect-binaries", "cuesdk", "--copy-metadata", "cuesdk",
                 "--specpath", temp, "--workpath", str(Path(temp) / "build"),
                 "--distpath", str(stage), "main.py",
             ],

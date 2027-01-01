@@ -35,6 +35,23 @@ class TestProfiles(unittest.TestCase):
         self.assertNotIn("Spät", cfg.profiles)
         self.assertIn(cfg.active_profile, cfg.profiles)
 
+    def test_device_sync_keeps_monitor_opt_in_out_of_profiles_and_settings(self) -> None:
+        cfg = AppConfig.load(self.path)
+        self.assertFalse(cfg.sync_enabled)
+        monitor = cfg.snapshot_profile_data()
+        cfg.sync_enabled = cfg.sync_monitor = True
+        cfg.sync_brightness = 42
+        self.assertTrue(cfg.save_as_profile("Lesen"))
+        self.assertEqual(cfg.profiles["Lesen"], monitor)
+        self.assertNotIn("sync_monitor", json.loads(self.path.read_text(encoding="utf-8")))
+        restored = AppConfig.load(self.path)
+        self.assertFalse(restored.sync_monitor)
+        self.assertTrue(restored.sync_enabled)
+        self.assertEqual(restored.sync_brightness, 42)
+        self.assertTrue(cfg.apply_profile("Lesen"))
+        self.assertFalse(cfg.sync_monitor)
+        self.assertTrue(cfg.sync_enabled)
+
     def test_failed_write_preserves_file_and_can_be_retried(self) -> None:
         cfg = AppConfig.load(self.path)
         original = self.path.read_bytes()

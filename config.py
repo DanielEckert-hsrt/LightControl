@@ -95,6 +95,7 @@ class AppConfig:
     # Runtime state only. Keep these out of the dataclass fields and settings.json.
     _path = CONFIG_PATH
     save_failed = False
+    sync_monitor = False  # Explicit session-only override, never part of a profile.
 
     # General / Global setup
     power_on: bool = True
@@ -105,6 +106,12 @@ class AppConfig:
     auto_off_on_exit: bool = False
     auto_off_on_lock: bool = True
     url_keyboard_disabled: bool = False
+
+    sync_enabled: bool = False
+    sync_music: bool = False
+    sync_brightness: int = 80
+    sync_period: int = 15
+    sync_sensitivity: float = 1.5
 
     # 3-side monitor layout (total defaults to 66 LEDs: 16 left + 34 top + 16 right)
     led_count: int = 66
@@ -163,6 +170,7 @@ class AppConfig:
             if k in PROFILE_KEYS and hasattr(self, k):
                 setattr(self, k, copy.deepcopy(v))
         self.active_profile = name
+        self.sync_monitor = False
         self.power_on = True
         return self.save()
 
@@ -217,6 +225,7 @@ class AppConfig:
         d = asdict(self)
         d["profile_dirty"] = self.is_profile_dirty()
         d["save_failed"] = self.save_failed
+        d["sync_monitor"] = self.sync_monitor
         return d
 
     def save(self, path: Path | None = None) -> bool:
