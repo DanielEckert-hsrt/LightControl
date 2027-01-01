@@ -41,6 +41,8 @@ class TestProfiles(unittest.TestCase):
         monitor = cfg.snapshot_profile_data()
         cfg.sync_enabled = cfg.sync_monitor = True
         cfg.sync_brightness = 42
+        cfg.sync_effect = "fade"
+        cfg.sync_color_b = "#ff9900"
         self.assertTrue(cfg.save_as_profile("Lesen"))
         self.assertEqual(cfg.profiles["Lesen"], monitor)
         self.assertNotIn("sync_monitor", json.loads(self.path.read_text(encoding="utf-8")))
@@ -48,9 +50,22 @@ class TestProfiles(unittest.TestCase):
         self.assertFalse(restored.sync_monitor)
         self.assertTrue(restored.sync_enabled)
         self.assertEqual(restored.sync_brightness, 42)
+        self.assertEqual((restored.sync_effect, restored.sync_color_b), ("fade", "#ff9900"))
         self.assertTrue(cfg.apply_profile("Lesen"))
         self.assertFalse(cfg.sync_monitor)
         self.assertTrue(cfg.sync_enabled)
+
+    def test_legacy_music_settings_and_invalid_colors_keep_valid_preferences(self) -> None:
+        self.path.write_text('{"sync_music":true,"brightness":61}', encoding="utf-8")
+        cfg = AppConfig.load(self.path)
+        self.assertEqual(cfg.sync_effect, "rainbow")
+        self.assertTrue(cfg.sync_music)
+        cfg.sync_color = "invalid"
+        cfg.sync_effect = "solid"
+        self.assertTrue(cfg.save())
+        restored = AppConfig.load(self.path)
+        self.assertEqual(restored.sync_color, AppConfig.sync_color)
+        self.assertEqual((restored.brightness, restored.sync_effect), (61, "solid"))
 
     def test_failed_write_preserves_file_and_can_be_retried(self) -> None:
         cfg = AppConfig.load(self.path)

@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import colorsys
 import ctypes
+import math
 import os
 import threading
 import time
@@ -107,6 +108,22 @@ class Logitech:
             self.dll.LogiLedShutdown()
 
 
+def effect_color(cfg, phase: float, level: float) -> tuple[int, int, int]:
+    """Render one common color. A full cycle starts and ends at the first color."""
+    if cfg.sync_effect == "rainbow":
+        return tuple(round(255 * v) for v in colorsys.hsv_to_rgb(phase, 1, level))
+
+    color = bytes.fromhex(cfg.sync_color[1:])
+    if cfg.sync_effect in ("pulse", "fade"):
+        mix = (1 - math.cos(math.tau * phase)) / 2
+        if cfg.sync_effect == "pulse":
+            level *= 1 - 0.9 * mix
+        else:
+            target = bytes.fromhex(cfg.sync_color_b[1:])
+            return tuple(round((a + (b - a) * mix) * level) for a, b in zip(color, target))
+    return tuple(round(v * level) for v in color)
+
+
 class DeviceSync:
     """One clock for all devices. The monitor engine only samples the latest color."""
 
@@ -132,12 +149,14 @@ class DeviceSync:
         outputs = {}
         retry = {}
         phase = 0.0
+        last_effect = None
         last = time.monotonic()
         try:
             while not self._stop.is_set():
                 now = time.monotonic()
                 dt, last = min(now - last, 0.15), now
                 if not self.active:
+                    last_effect = None
                     self.color = None
                     for key in list(outputs):
                         with suppress(Exception):
@@ -150,12 +169,16 @@ class DeviceSync:
 
                 cfg = self.config
                 level = max(1, min(100, cfg.sync_brightness)) / 100
-                phase = (phase + dt / max(3, min(60, cfg.sync_period))) % 1
+                if cfg.sync_effect != last_effect:
+                    phase = 0.0
+                    last_effect = cfg.sync_effect
+                else:
+                    phase = (phase + dt / max(3, min(60, cfg.sync_period))) % 1
                 if cfg.sync_music:
                     audio = self.audio.get_levels()
                     pulse = min(1, (audio.volume + audio.beat * 0.45) * cfg.sync_sensitivity)
                     level *= 0.15 + 0.85 * pulse
-                self.color = tuple(round(255 * v) for v in colorsys.hsv_to_rgb(phase, 1, level))
+                self.color = effect_color(cfg, phase, level)
                 for key, adapter in adapters.items():
                     if now < retry.get(key, 0):
                         continue

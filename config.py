@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import copy
 import json
+import re
 import sys
 from dataclasses import asdict, dataclass, field
 from pathlib import Path
@@ -11,6 +12,15 @@ from typing import Any, Dict, List
 
 APP_DIR = Path(sys.executable if getattr(sys, "frozen", False) else __file__).resolve().parent
 CONFIG_PATH = APP_DIR / "settings.json"
+
+
+def valid_sync_setting(key: str, value: Any) -> bool:
+    if key == "sync_effect":
+        return value in ("rainbow", "solid", "pulse", "fade")
+    if key in ("sync_color", "sync_color_b"):
+        return isinstance(value, str) and re.fullmatch(r"#[0-9a-fA-F]{6}", value) is not None
+    return True
+
 
 # Keys that belong to a switchable lighting profile (everything else is global hardware setup)
 PROFILE_KEYS = (
@@ -108,6 +118,9 @@ class AppConfig:
     url_keyboard_disabled: bool = False
 
     sync_enabled: bool = False
+    sync_effect: str = "rainbow"
+    sync_color: str = "#008cff"
+    sync_color_b: str = "#ff4081"
     sync_music: bool = False
     sync_brightness: int = 80
     sync_period: int = 15
@@ -250,7 +263,7 @@ class AppConfig:
         try:
             data = json.loads(path.read_text(encoding="utf-8"))
             valid = set(cls.__dataclass_fields__.keys())
-            filtered = {k: v for k, v in data.items() if k in valid}
+            filtered = {k: v for k, v in data.items() if k in valid and valid_sync_setting(k, v)}
             cfg = cls(**filtered)
             if not cfg.profiles:
                 cfg.profiles = default_profiles()

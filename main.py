@@ -24,7 +24,7 @@ from typing import Any, Optional
 
 import webview
 
-from config import APP_DIR, AppConfig, PROFILE_KEYS
+from config import APP_DIR, AppConfig, PROFILE_KEYS, valid_sync_setting
 from effects_engine import LightingEngine, kelvin_to_rgb
 from icon_gen import generate_icon_files
 from tray_icon import SystemTrayController
@@ -221,7 +221,7 @@ class LightControlService:
             valid_fields = (set(AppConfig.__dataclass_fields__) - {"profiles"}) | {"sync_monitor"}
             profile_touched = False
             for k, v in patch.items():
-                if k in valid_fields:
+                if k in valid_fields and valid_sync_setting(k, v):
                     cur = getattr(cfg, k)
                     try:
                         if k in {"sync_monitor", "sync_music", "sync_enabled"}:
